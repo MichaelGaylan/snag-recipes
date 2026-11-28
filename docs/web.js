@@ -80,21 +80,26 @@
       <h1>Your recipe is ready</h1>
       <button class="cta big" id="paste-go">Add it to my Sticker Book</button>
       <p class="hint" id="paste-help">If your iPhone shows a <b>Paste</b> button, tap it.</p>
-      <div id="paste-manual" hidden><p class="hint">Press and hold in the box below, tap <b>Paste</b>, then tap <b>Add</b>.</p>
-        <textarea id="paste-box" rows="3" aria-label="Paste the recipe here"></textarea>
-        <button class="db-btn" id="paste-add">Add</button></div>
+      <p class="hint">Nothing happened? Press and hold in this box and tap <b>Paste</b>:</p>
+      <textarea id="paste-box" rows="2" aria-label="Paste the recipe here" placeholder="Press and hold here, then Paste"></textarea>
       <p><a class="ghost" href="#">Back to Sticker Book</a></p></div>`;
+    const help = document.getElementById('paste-help');
     const take = (text) => {
+      text = String(text || '').trim();
+      const m = text.match(/Snag recipe ([A-Za-z0-9+/=]+)/);
+      if (m) { try { text = decodeURIComponent(escape(atob(m[1]))); } catch (e) { text = ''; } }
       let ok = false;
       try { const j = JSON.parse(text); ok = j && j.snag === 1; } catch (e) {}
-      if (!ok) { document.getElementById('paste-manual').hidden = false; document.getElementById('paste-help').textContent = "That wasn't a Snag recipe. Go back to the recipe page and tap Share › Snag It again."; return; }
-      location.hash = 'add=' + encodeURIComponent(text);
+      if (ok) { location.hash = 'add=' + encodeURIComponent(text); return; }
+      help.innerHTML = text ? "That isn't a Snag recipe. Go back to the recipe page and tap <b>Share › Snag It</b> again." : "The clipboard is empty. Go back to the recipe page and tap <b>Share › Snag It</b> again.";
     };
     document.getElementById('paste-go').onclick = async () => {
       try { take(await navigator.clipboard.readText()); }
-      catch (e) { document.getElementById('paste-manual').hidden = false; document.getElementById('paste-box').focus(); }
+      catch (e) { help.innerHTML = 'Press and hold in the box below and tap <b>Paste</b>.'; document.getElementById('paste-box').focus(); }
     };
-    document.getElementById('paste-add').onclick = () => take(document.getElementById('paste-box').value);
+    const box = document.getElementById('paste-box');
+    box.addEventListener('paste', (e) => { const t = e.clipboardData && e.clipboardData.getData('text'); if (t) { e.preventDefault(); take(t); } });
+    box.addEventListener('input', () => { if (/^\s*(\{|Snag recipe )/.test(box.value)) take(box.value); });
   }
 
   // ---------- Setup page ----------
@@ -137,7 +142,7 @@
         <li>You now see sample code that starts with <i>var result = [];</i>. Tap anywhere in that code, then tap it again and choose <b>Select All</b>, then tap <b>Paste</b>. The code from step 3 replaces the sample. Paste it here in the code, <b>not</b> in the Search Actions box. The code's first line must say <i>// Snag it — reads the recipe…</i> and its last line <i>// end of Snag it</i>.</li>
         <li>Tap an empty part of the screen to put the keyboard away. There's no Save button: Shortcuts saves as you go.</li>
         <li>Tap <b>Search Actions</b>, type <b>Copy to Clipboard</b>, and tap it. It says <i>Copy JavaScript Result to clipboard</i>.</li>
-        <li>Tap <b>Search Actions</b>, type <b>Open URLs</b>, and tap it. If a blue word is already filled in after <i>Open</i>, tap it and choose <b>Clear Variable</b>. Then tap the empty <i>URL</i> spot and type <b>https://michaelgaylan.github.io/snag-recipes/#paste</b> and tap <b>Done</b> on the keyboard.</li>
+        <li>Tap <b>Search Actions</b>, type <b>Open URLs</b>, and tap it. If a blue word is already filled in after <i>Open</i>, tap it and choose <b>Clear Variable</b>. Then tap the empty <i>URL</i> spot and type <b>x-safari-https://michaelgaylan.github.io/snag-recipes/#paste</b> (the <i>x-safari-</i> part makes it open in Safari even if you use another browser) and tap <b>Done</b> on the keyboard.</li>
         <li>You now have three boxes: Run JavaScript on Web Page, Copy to Clipboard, Open.</li>
         <li>Tap the <b>ⓘ</b> button at the bottom, switch on <b>Show in Share Sheet</b>, then tap <b>Done</b>.</li>
         <li>At the top, tap <b>Any</b> next to <i>Receive</i>, tap <b>Clear</b>, switch on only <b>Safari web pages</b>, then tap outside the list.</li>

@@ -66,6 +66,15 @@ const CODE = fs.readFileSync(process.argv[2], 'utf8');
   // Clipboard holding something else.
   const p3 = await ctx.newPage(); await p3.goto('http://localhost:8766/#paste'); await p3.evaluate(() => navigator.clipboard.writeText('hello')); await p3.locator('#paste-go').click(); await p3.waitForTimeout(300);
   console.log('wrong clipboard ->', await p3.locator('#paste-help').innerText()); await p3.close();
+  // Pasting by hand into the box (for browsers that block the button).
+  { const p1 = await ctx.newPage(); await p1.goto('http://localhost:8765/sections.html');
+    const text = await p1.evaluate((code) => new Promise(res => { window.completion = res; (0, eval)(code); }), CODE); await p1.close();
+    const p4 = await ctx.newPage(); await p4.goto('http://localhost:8766/#paste');
+    await p4.evaluate((t) => navigator.clipboard.writeText(t), text);
+    await p4.locator('#paste-box').focus(); await p4.keyboard.press('Control+V'); await p4.waitForTimeout(800);
+    console.log('manual paste ->', await p4.locator('.sbox .big').innerText().catch(() => '(none)')); await p4.close(); }
+  { const p5 = await ctx.newPage(); await p5.goto('http://localhost:8766/#paste'); await p5.evaluate(() => navigator.clipboard.writeText(''));
+    await p5.locator('#paste-go').click(); await p5.waitForTimeout(300); console.log('empty clipboard ->', await p5.locator('#paste-help').innerText()); await p5.close(); }
   await page.goto('http://localhost:8766/'); await page.reload(); await page.waitForTimeout(400);
   console.log('stickers', await page.locator('.sticker').count());
   await page.screenshot({ path: OUT + '/web-library.png', fullPage: true });

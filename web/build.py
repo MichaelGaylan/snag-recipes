@@ -20,16 +20,17 @@ for n in (180, 192, 512):
 sifter = open(os.path.join(EXT, 'sifter.js')).read()
 code = ("// Snag it — reads the recipe on this page and opens it in your Sticker Book.\n"
         "// The first line starts with: // Snag it. The last line is: // end of Snag it\n"
-        "// The recipe goes to Snag through the clipboard: Copy to Clipboard, then Open URLs " + APP_URL + "#paste\n"
+        "// The recipe goes to Snag through the clipboard: Copy to Clipboard, then Open URLs x-safari-" + APP_URL + "#paste\n"
         "(function () {\n"
         "try {\n" + sifter + "\n"
         "  var r = null;\n"
         "  try { r = window.__snagSift(String(window.getSelection() || '')); } catch (e) { r = null; }\n"
-        "  if (!r || !((r.ingredients || []).length || (r.steps || []).length)) { completion('{\"snag\":1,\"nothing\":true}'); return; }\n"
+        "  if (!r || !((r.ingredients || []).length || (r.steps || []).length)) { completion('Snag recipe ' + btoa('{\"snag\":1,\"nothing\":true}')); return; }\n"
         "  if (r.description && r.description.length > 600) r.description = r.description.slice(0, 600);\n"
         "  r.snag = 1;\n"
-        "  completion(JSON.stringify(r));\n"
-        "} catch (e) { completion('{\"snag\":1,\"nothing\":true}'); }\n"
+        "  // Plain text, not JSON: Shortcuts turns JSON into a Dictionary, which doesn't paste as text.\n"
+        "  completion('Snag recipe ' + btoa(unescape(encodeURIComponent(JSON.stringify(r)))));\n"
+        "} catch (e) { completion('Snag recipe ' + btoa('{\"snag\":1,\"nothing\":true}')); }\n"
         "})();\n"
         "// end of Snag it\n")
 open(OUT + '/snag-it.js', 'w').write(code)
