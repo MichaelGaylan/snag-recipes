@@ -1,5 +1,5 @@
 // Import Recipe App (Snag) — phone/web version: Dropbox sign-in return, new snags from the
-// "Snag it" Shortcut (they arrive in the address as #add=…), and the iPhone setup page.
+// "Snag it" Shortcut (they arrive in the address as #add=…), Android Share › Snag, and the setup page.
 (() => {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const str = (v, max) => (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, max) : '';
@@ -24,9 +24,77 @@
     return { recipe: out, stats };
   }
 
+  // ---------- Android: Share › Snag ----------
+  // The service worker keeps what was shared and opens ./?shared=1. A link is read through a
+  // reader service (a phone web app can't open other sites' pages itself); shared text is sifted as is.
+  const READER = 'https://r.jina.ai/';
+  const firstUrl = (s) => { const m = String(s || '').match(/https?:\/\/[^\s"'<>]+/); return m ? httpUrl(m[0].replace(/[).,]+$/, '')) : ''; };
+  const KEEP_SCRIPTS = 'script[type="application/ld+json"]';
+
+  async function takeShared() {
+    const q = new URLSearchParams(location.search);
+    let got = null;
+    if (q.has('shared')) {
+      try { const c = await caches.open('snag-share'); const r = await c.match('shared'); if (r) { got = await r.json(); await c.delete('shared'); } } catch (e) { got = null; }
+    } else if (q.has('url') || q.has('text')) got = { title: q.get('title') || '', text: q.get('text') || '', url: q.get('url') || '' };
+    if (q.has('shared') || q.has('url') || q.has('text')) history.replaceState(null, '', location.pathname);
+    return got;
+  }
+
+  function showSnagging() {
+    const el = document.createElement('div');
+    el.className = 'snagging'; el.setAttribute('role', 'status');
+    el.innerHTML = '<img src="img/hand.png" alt=""><span class="big">Snagging…</span>';
+    document.body.appendChild(el);
+    return () => el.remove();
+  }
+
+  async function readPage(url) {
+    const res = await fetch(READER + url, { headers: { 'X-Return-Format': 'html' }, signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error('reader ' + res.status);
+    const html = await res.text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script:not([type="application/ld+json"]), style, noscript, template').forEach(n => n.remove());
+    return doc;
+  }
+
+  async function snagShared(sh) {
+    const text = String(sh.text || '').slice(0, 60000);
+    const url = httpUrl(sh.url) || firstUrl(text);
+    // Text that is more than a link: the user selected the recipe and shared it.
+    const sel = text.replace(url, '').split(/\n/).filter(l => l.trim()).length > 2 ? text.replace(url, '') : '';
+    if (!url && !sel) return { nothing: true };
+    const done = showSnagging();
+    try {
+      let r = null, blocked = false;
+      if (url) {
+        try {
+          const doc = await readPage(url);
+          r = window.__snagSiftDoc(doc, new URL(url), sel);
+          // Some sites answer the reader with a robot check instead of the recipe.
+          if (!r && /just a moment|attention required|access denied|forbidden|captcha|are you a robot/i.test(doc.title)) blocked = true;
+        } catch (e) { blocked = true; }
+      }
+      if (!r && sel) {
+        const d = new DOMParser().parseFromString('<!doctype html><title></title><body></body>', 'text/html');
+        d.title = sh.title || ''; d.body.textContent = sel;
+        r = window.__snagSiftDoc(d, new URL(url || 'https://shared.text/'), sel);
+        if (r) { r.method = 'selection'; if (!url) { r.url = ''; r.site = ''; } r.stats = { skippedWords: 0, ads: 0 }; }
+      }
+      if (!r && blocked) return { blocked: true, site: new URL(url).hostname.replace(/^www\./, '') };
+      const parsed = r && cleanRecipe(r);
+      if (!parsed) return { nothing: true, shared: true };
+      const { saved, existed } = await window.SnagStore.saveRecipe(parsed.recipe);
+      history.replaceState(null, '', location.pathname + '#r=' + encodeURIComponent(saved.id));
+      return { snagged: { title: saved.title, ingredients: saved.ingredients.length, steps: saved.steps.length, existed, ...parsed.stats } };
+    } finally { done(); }
+  }
+
   async function boot() {
     const back = await window.SnagSync.finishRedirect();
     if (back.back) return { text: back.error || 'Dropbox connected!', synced: !back.error };
+    const sh = await takeShared();
+    if (sh) return snagShared(sh);
     const h = location.hash;
     if (h.startsWith('#nothing')) {
       history.replaceState(null, '', location.pathname);
@@ -49,9 +117,14 @@
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const el = document.createElement('div');
     el.className = 'snagged' + (reduce ? ' still' : '');
-    if (msg.nothing) {
+    if (msg.blocked) {
+      el.innerHTML = `<div class="sbox sad" role="status"><span class="big">${esc(msg.site)} said no</span>
+        <span>That site won't let Snag read it from a link. Snag the text instead:</span>
+        <ol class="ssteps"><li>Go back to the recipe.</li><li>Press and hold on a word, then tap <b>Select all</b>.</li><li>Tap <b>Share</b>, then <b>Snag</b>.</li></ol>
+        <button class="db-btn" data-close>OK</button></div>`;
+    } else if (msg.nothing) {
       el.innerHTML = `<div class="sbox sad" role="status"><span class="big">Nothing to snag</span>
-        <span>Snag couldn't find a recipe on that page. Try selecting the ingredients and steps first, then tap Share › Snag it again.</span>
+        <span>${isAndroid ? "Snag couldn't find a recipe there. Try this: press and hold on a word on the recipe page, tap <b>Select all</b>, then <b>Share › Snag</b>." : "Snag couldn't find a recipe on that page. Try selecting the ingredients and steps first, then tap Share › Snag it again."}</span>
         <button class="db-btn" data-close>OK</button></div>`;
     } else {
       const s = msg.snagged;
@@ -69,7 +142,7 @@
     const close = () => { el.classList.add('bye'); setTimeout(() => el.remove(), 350); };
     el.querySelector('[data-close]').onclick = close;
     el.querySelector('[data-close]').focus({ preventScroll: true });
-    if (!msg.nothing) setTimeout(close, 4200);
+    if (msg.snagged) setTimeout(close, 4200);
   }
 
   // ---------- #paste: the Shortcut copied the recipe; one tap brings it in ----------
@@ -106,16 +179,63 @@
   let code = null;
   const APP_URL = location.origin + location.pathname;
   const isPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  // Chrome on Android offers a one-tap install; keep the offer for the Install button.
+  let installEvent = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; const b = document.getElementById('install'); if (b) b.hidden = false; });
+  window.addEventListener('appinstalled', () => { installEvent = null; const b = document.getElementById('install'); if (b) { b.hidden = true; } const d = document.getElementById('installed'); if (d) d.hidden = false; });
+
+  function shareButton() {
+    return `<section class="card"><h2>Share Snag with a friend</h2>
+      <p>Send them this page. It shows the right steps for their phone.</p>
+      <button class="cta" id="tell">Share this page</button></section>`;
+  }
+  function wireShare(toast) {
+    const b = document.getElementById('tell'); if (!b) return;
+    const url = APP_URL + '#setup';
+    b.onclick = async () => {
+      if (navigator.share) { try { await navigator.share({ title: 'Snag', text: 'Snag recipes from any web page:', url }); } catch (e) {} return; }
+      try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (e) { toast(url); }
+    };
+  }
+
+  function renderAndroid(app, toast) {
+    app.innerHTML = `<div class="wrapper setup">
+      <div class="bar"><a class="round" href="#" aria-label="Back to Sticker Book"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3 L5 9 L11 15" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+      <h1>Set up Snag</h1>
+      <p class="lead">On your Android phone, in Chrome. One minute, once.</p>
+
+      <section class="card"><h2><span class="num">1</span> Install Snag</h2>
+        ${standalone ? '<p><b>Done!</b> Snag is installed.</p>' : `
+        <button class="cta big getit" id="install" ${installEvent ? '' : 'hidden'}>Install Snag</button>
+        <p id="installed" hidden><b>Installed!</b> Snag is on your home screen.</p>
+        <p class="hint">No button? Tap <b>⋮</b> at the top right of Chrome, then <b>Add to Home screen</b>, then <b>Install</b>.</p>`}</section>
+
+      <section class="card"><h2><span class="num">2</span> Snag a recipe</h2><ol>
+        <li>Open a recipe in Chrome.</li>
+        <li>Tap <b>⋮</b>, then <b>Share</b>, then <b>Snag</b>.</li></ol>
+        <p class="hint">Snag not in the list? Tap <b>More</b> at the end of the row of apps.</p></section>
+
+      <section class="card"><h2><span class="num">3</span> Optional: match your laptop</h2>
+        <p>Open Snag, scroll to the bottom, and tap <b>Connect Dropbox</b>.</p></section>
+
+      ${shareButton()}
+      <p><a class="ghost" href="#">Back to Sticker Book</a></p></div>`;
+    const b = document.getElementById('install');
+    if (b) b.onclick = async () => { if (!installEvent) return; installEvent.prompt(); const r = await installEvent.userChoice.catch(() => null); if (r && r.outcome === 'accepted') { b.hidden = true; document.getElementById('installed').hidden = false; } installEvent = null; };
+    wireShare(toast);
+  }
   const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
 
   async function renderSetup(app, toast) {
     document.title = 'Set up Snag it · Import Recipe App';
     window.scrollTo(0, 0);
+    if (isAndroid) return renderAndroid(app, toast);
     app.innerHTML = `<div class="wrapper setup">
       <div class="bar"><a class="round" href="#" aria-label="Back to Sticker Book"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3 L5 9 L11 15" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
       <h1>Set up Snag it</h1>
       <p class="lead">Do this once on each iPhone or iPad. It takes about 2 minutes.</p>
-      ${isPhone ? '' : '<p class="warn">Open this page on your iPhone or iPad to copy the code there.</p>'}
+      ${isPhone ? '' : '<p class="warn">On Android? Open this page in Chrome on your phone for the Android steps. On a computer, use the Snag browser extension.</p>'}
       
 
       <section class="card"><h2><span class="num">1</span> Allow Shortcuts to read recipe pages</h2><ol>
@@ -158,8 +278,10 @@
         <li>Tap <b>Done</b> at the top right.</li></ol>
 
       </details>
+      ${shareButton()}
       <p><a class="ghost" href="#">Back to Sticker Book</a></p>
     </div>`;
+    wireShare(toast);
     try { if (!code) code = await (await fetch('snag-it.js', { cache: 'no-cache' })).text(); } catch (e) { code = ''; }
     const ta = document.getElementById('code'); if (!ta) return;
     ta.value = code || 'Could not load the code. Check your connection and reload this page.';

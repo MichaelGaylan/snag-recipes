@@ -88,7 +88,7 @@ const CODE = fs.readFileSync(process.argv[2], 'utf8');
 
   // Setup page.
   await page.goto('http://localhost:8766/'); await page.waitForTimeout(300);
-  await page.locator('a', { hasText: 'Set up Snag it' }).click(); await page.waitForTimeout(500);
+  await page.locator('a', { hasText: 'Set up Snag' }).click(); await page.waitForTimeout(500);
   console.log('setup code loaded:', (await page.locator('#code').inputValue()).length);
   await page.screenshot({ path: OUT + '/web-setup.png', fullPage: true });
 
