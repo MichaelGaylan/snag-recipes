@@ -107,7 +107,8 @@
         <li>Open the <b>Shortcuts</b> app and tap <b>+</b> at the top right.</li>
         <li>Tap the name at the top, choose <b>Rename</b>, type <b>Snag it</b>, tap <b>Done</b>.</li>
         <li>Tap <b>Search Actions</b> at the bottom, type <b>Run JavaScript</b>, and tap <b>Run JavaScript on Web Page</b>.</li>
-        <li>Tap inside the grey code box, tap <b>Select All</b>, then tap <b>Paste</b>. The code from step 3 replaces what was there.</li>
+        <li>The action shows up as a box that says <i>Run JavaScript on Web Page</i>. If you don't see any code under it, tap the small arrow <b>›</b> on the right edge of that box (or <b>Show More</b>) to open it.</li>
+        <li>You now see sample code that starts with <i>var result = [];</i>. Tap anywhere in that code, then tap it again and choose <b>Select All</b>, then tap <b>Paste</b>. The code from step 3 replaces the sample.</li>
         <li>Tap <b>Search Actions</b> again, type <b>Open URLs</b>, and tap <b>Open URLs</b>. It should say <i>Open JavaScript Result</i>.</li>
         <li>Tap the <b>ⓘ</b> button at the bottom, switch on <b>Show in Share Sheet</b>, then tap <b>Done</b>.</li>
         <li>At the top, tap <b>Any</b> next to <i>Receive</i>, tap <b>Clear</b>, switch on only <b>Safari web pages</b>, then tap outside the list.</li>
