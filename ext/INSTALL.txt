@@ -1,0 +1,48 @@
+IMPORT RECIPE APP (Snag) — version 0.4.0, build 2026.11.27-4
+
+Install on a laptop (Chrome or Edge, Windows or Mac). One time, about a minute.
+
+1. Copy this whole "snag-extension" folder onto the laptop (from the thumb drive),
+   somewhere it can stay, for example Documents. Don't delete it afterwards:
+   the browser runs the app from this folder.
+2. Open the browser's extensions page:
+     Chrome: type  chrome://extensions  in the address bar
+     Edge:   type  edge://extensions    in the address bar
+3. Turn on "Developer mode" (top right in Chrome, left side in Edge).
+4. Click "Load unpacked" and pick the "snag-extension" folder.
+5. Click the puzzle-piece icon in the toolbar and pin "Import Recipe App".
+
+Use it
+- On any recipe page: right-click › Add to › Import Recipe App · Snag it!
+- A hand grabs the recipe and it lands in your Sticker Book.
+- Open the Sticker Book any time with the pink hand icon in the toolbar.
+- No recipe data on a page? Select the ingredients and steps with the mouse,
+  then right-click the selection and Snag it.
+
+Sort your recipes
+- Open a recipe and use "Sort into": Cuisine, Meal, Main ingredient, Diet, Time,
+  Occasion, Method, and My tags (type your own and click Add).
+- Groups fill in by themselves when the recipe page says so (for example
+  "Mexican", "Dessert", "Under 30 min", "Air fryer"). Check and adjust them.
+- In the Sticker Book, pick a group tab, then tap tags to filter. Tap more than
+  one to narrow down (for example Italian + Under 30 min). "Show all" clears it.
+
+Dropbox
+- In the Sticker Book, click "Connect Dropbox" and sign in. Recipes are saved in
+  Dropbox under Apps › (your Snag app's name) › recipes, and stay in sync on
+  every computer where you connect the same Dropbox account.
+
+Your recipes are also saved in this browser. "Back up recipes" at the bottom of
+the Sticker Book saves a copy file; "Restore backup" loads one.
+
+Updating from 0.2.0 or later: copy the new files over this folder (say Yes to
+replace), then on chrome://extensions press the round reload arrow on the
+Import Recipe App card. Your recipes stay.
+
+Coming from version 0.1.0? It was a different extension, so: open the old
+Sticker Book and click "Back up recipes", remove the old extension on the
+extensions page, load this folder, then "Restore backup".
+
+iPhone and iPad
+- Open https://michaelgaylan.github.io/snag-recipes/#setup in Safari on the
+  iPhone or iPad and follow the 5 steps on that page.

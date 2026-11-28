@@ -1,0 +1,5 @@
+node_modules/
+test/shots/
+test/ext-test/
+web/dist/
+*.pem

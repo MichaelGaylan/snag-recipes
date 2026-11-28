@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "Import Recipe App",
+  "short_name": "Snag",
+  "version": "0.4.0",
+  "version_name": "0.4.0 build 2026.11.27-4",
+  "description": "Right-click any recipe page, Add to \u203a Import Recipe App, and Snag it! Keeps the recipe, leaves the ads and life story behind.",
+  "icons": {
+    "16": "img/icon16.png",
+    "32": "img/icon32.png",
+    "48": "img/icon48.png",
+    "128": "img/icon128.png"
+  },
+  "action": {
+    "default_title": "Open your Sticker Book",
+    "default_icon": {
+      "16": "img/icon16.png",
+      "32": "img/icon32.png"
+    }
+  },
+  "background": {
+    "service_worker": "bg.js"
+  },
+  "permissions": [
+    "contextMenus",
+    "scripting",
+    "storage",
+    "activeTab",
+    "unlimitedStorage",
+    "identity"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "img/hand.png",
+        "fonts/baloo2-800.woff2"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuuzBI7uzWH6BkogLicvXGv7W3SNnpi1sDaJd8RF0iyWS34tjP67H5vMYNJ7/fJ1LDr2w50kEtCPVaXOBWHiyPWnirr0+H/ND8hDX9lH8C+xcHrVrIdzVFiZI0p9d0clfNcthEwqrzEsh0FsjzAzD912g5za8AtLpHU8WdoGQq4md8mhPJo6ZETTKnzUTCAliFqNXPf6+UIPfThV/is7aGyVBzmYNQWeX8Tw63IIKTI/9u33fFxBDBbck5uujqbi27G1Ydov3cDCn8UB1JBW6qN/OcmIanox8KcSpYoOfcTfYIzQZgSlmE6Phj22kZW0QIr9+jkq0g6fJRrV/wJlCRQIDAQAB"
+}

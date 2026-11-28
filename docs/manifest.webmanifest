@@ -1,0 +1,13 @@
+{
+  "name": "Snag · Import Recipe App",
+  "short_name": "Snag",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffd23f",
+  "theme_color": "#ffd23f",
+  "icons": [
+    { "src": "img/icon192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,466 @@
+// Import Recipe App (Snag) — Sticker Book and recipe view.
+(() => {
+  const VERSION = '0.4.0';
+  const BUILD = '2026.11.27-4';
+  const WHATS_NEW = 'Snag on iPhone and iPad: the same Sticker Book, synced through Dropbox.';
+  const WEB = window.SnagWeb || null; // set on the phone/web version
+  const HERE = WEB ? 'this device' : 'this computer';
+  const SHINY_AT = 5;
+  const U = window.SnagUnits;
+  const app = document.getElementById('app');
+  const dialog = document.getElementById('dialog');
+
+  let recipes = [];
+  let dropbox = null, syncState = null, syncing = false, selfWrite = 0, lastRecipe = null, syncTimer;
+  let query = '';
+  let sort = 'new';
+  const T = window.SnagTags;
+  const MY = 'My tags';
+  let active = [];            // tags the Sticker Book is filtered by
+  let openGroup = 'Cuisine';  // which group's chips show in the Sticker Book
+  let customTags = [];
+  const openDetails = new Set();
+  // Built-in groups plus the cook's own tags (anything on a recipe that isn't built in).
+  function myTags() {
+    const set = new Set(customTags);
+    recipes.forEach(r => (r.tags || []).forEach(t => { if (!T.BUILT_IN.has(t)) set.add(t); }));
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }
+  const groups = () => [...T.GROUPS, [MY, myTags()]];
+  const countOf = (t) => recipes.filter(r => (r.tags || []).includes(t)).length;
+  const view = { factor: {}, mode: localStorage.getItem('snag-mode') || 'as' };
+
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safeUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } };
+
+  async function load() {
+    const data = await chrome.storage.local.get(['recipes', 'dropbox', 'syncState', 'customTags']);
+    recipes = data.recipes || [];
+    customTags = data.customTags || [];
+    // One-time: fill in groups for recipes snagged before the groups existed.
+    let changed = false;
+    for (const r of recipes) {
+      if ((r.autoTagged || 0) < 3) { r.tags = T.guess(r); r.autoTagged = 3; r.updatedAt = new Date().toISOString(); changed = true; }
+    }
+    if (changed) { selfWrite++; await chrome.storage.local.set({ recipes }); }
+    dropbox = data.dropbox || null;
+    syncState = data.syncState || null;
+  }
+  // Save after a change. Pass the recipe that changed so other devices know it's newer.
+  async function save(changed) {
+    if (changed) changed.updatedAt = new Date().toISOString();
+    selfWrite++;
+    await chrome.storage.local.set({ recipes });
+    scheduleSync();
+  }
+  const cur = (id) => recipes.find(x => x.id === id);
+
+  function scheduleSync(delay = 2500) {
+    if (!dropbox) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(runSync, delay);
+  }
+  async function runSync() {
+    if (!dropbox || syncing) return;
+    syncing = true; if (onLibrary()) renderLibrary();
+    await window.SnagSync.sync();
+    syncing = false; if (onLibrary()) renderLibrary();
+  }
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.customTags) customTags = changes.customTags.newValue || [];
+    if (changes.dropbox) dropbox = changes.dropbox.newValue || null;
+    if (changes.syncState) syncState = changes.syncState.newValue || null;
+    if (changes.recipes) {
+      recipes = changes.recipes.newValue || [];
+      if (selfWrite > 0) { selfWrite--; if (onLibrary()) renderLibrary(); return; }
+      render();
+      return;
+    }
+    if ((changes.dropbox || changes.syncState) && onLibrary()) renderLibrary();
+  });
+  // A new snag can arrive while the phone app is already open.
+  window.addEventListener('hashchange', () => (WEB && /^#(add=|nothing)/.test(location.hash) ? start() : render()));
+
+  const onLibrary = () => !route() && location.hash !== '#setup';
+  function route() {
+    const m = location.hash.match(/^#r=(.+)$/);
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+
+  // ---------- Sticker art ----------
+  function iconFor(title) {
+    const t = (title || '').toLowerCase();
+    if (/soup|ramen|noodle|curry|stew|chili|salad|bowl|pho|risotto|pasta|spaghetti|udon|congee|oat/.test(t))
+      return '<svg viewBox="0 0 86 86" aria-hidden="true"><path d="M14 40h58c0 17-13 28-29 28S14 57 14 40z" fill="#fff"/><path d="M26 33c4-9 9-9 13 0M45 31c4-9 9-9 13 0" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>';
+    if (/pie|pizza|cake|taco|tart|quiche|cheesecake|slice|wedge|nacho/.test(t))
+      return '<svg viewBox="0 0 86 86" aria-hidden="true"><path d="M43 12 L70 66 H16 Z" fill="#fff"/><circle cx="39" cy="46" r="5" fill="rgba(0,0,0,.18)"/><circle cx="50" cy="56" r="5" fill="rgba(0,0,0,.18)"/></svg>';
+    return '<svg viewBox="0 0 86 86" aria-hidden="true"><rect x="16" y="24" width="54" height="14" rx="7" fill="#fff"/><rect x="19" y="42" width="48" height="11" rx="5.5" fill="#fff"/><rect x="16" y="57" width="54" height="12" rx="6" fill="#fff"/></svg>';
+  }
+  const STAR = '<svg width="30" height="30" viewBox="0 0 30 30" aria-label="Shiny"><path d="M15 1 L18 12 L29 15 L18 18 L15 29 L12 18 L1 15 L12 12 Z" fill="#2b59ff" stroke="#fff" stroke-width="2"/></svg>';
+
+  function disc(r, extraClass, rot) {
+    const img = safeUrl(r.image);
+    const shiny = (r.cooked || 0) >= SHINY_AT;
+    const isNew = !r.cooked && Date.now() - new Date(r.addedAt).getTime() < 3 * 864e5;
+    return `<span class="disc ${shiny ? 'shiny' : ''} ${extraClass || ''}" style="background:${esc(r.color || '#ff3d8b')}${rot != null ? `;transform:rotate(${rot}deg)` : ''}">
+      ${img ? `<img class="photo" alt="" src="${esc(img)}" referrerpolicy="no-referrer" data-fallback="1">` : iconFor(r.title)}
+      ${isNew ? '<span class="badge new">NEW</span>' : ''}
+      ${shiny ? `<span class="badge star">${STAR}</span>` : ''}
+    </span>`;
+  }
+
+  function wireImageFallbacks(scope) {
+    scope.querySelectorAll('img[data-fallback]').forEach(img => {
+      img.addEventListener('error', () => {
+        const d = img.closest('.disc');
+        const id = d && d.closest('[data-id]') ? d.closest('[data-id]').dataset.id : route();
+        const r = recipes.find(x => x.id === id);
+        img.outerHTML = iconFor(r ? r.title : '');
+      }, { once: true });
+    });
+  }
+
+  function totalMinutes(r) {
+    return U.duration(r.totalTime) || (U.duration(r.prepTime) + U.duration(r.cookTime));
+  }
+
+  // ---------- Library ----------
+  function renderLibrary() {
+    document.title = 'Sticker Book · Import Recipe App';
+    document.body.style.background = '';
+    const q = query.trim().toLowerCase();
+    let list = recipes.filter(r => !q || [r.title, r.site, ...(r.ingredients || [])].join(' ').toLowerCase().includes(q));
+    if (sort === 'az') list = list.slice().sort((a, b) => a.title.localeCompare(b.title));
+    if (sort === 'cooked') list = list.slice().sort((a, b) => (b.cooked || 0) - (a.cooked || 0));
+    if (sort === 'shiny') list = list.filter(r => (r.cooked || 0) >= SHINY_AT);
+    for (const t of active) list = list.filter(r => (r.tags || []).includes(t));
+    const shinyCount = recipes.filter(r => (r.cooked || 0) >= SHINY_AT).length;
+    const weekCount = recipes.filter(r => Date.now() - new Date(r.addedAt).getTime() < 7 * 864e5).length;
+
+    app.innerHTML = `<div class="wrapper">
+      <div class="top">
+        <div><h1>Sticker Book</h1>
+          <div class="count">${recipes.length} snagged · ${shinyCount} shiny · ${weekCount} new this week</div></div>
+        <label class="search"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" stroke="#1d1736" stroke-width="2.5" fill="none"/><path d="M13 13l5 5" stroke="#1d1736" stroke-width="2.5" stroke-linecap="round"/></svg>
+          <input id="q" type="search" placeholder="Search recipes or ingredients" aria-label="Search recipes or ingredients" value="${esc(query)}"></label>
+      </div>
+      <div class="chips" role="group" aria-label="Sort">
+        ${[['new', 'Newest'], ['az', 'A to Z'], ['cooked', 'Most cooked'], ['shiny', 'Shiny']].map(([k, l]) => `<button class="chip" data-sort="${k}" aria-pressed="${sort === k}">${l}</button>`).join('')}
+      </div>
+      ${filterPanel()}
+      <section class="book" aria-label="Your recipes">
+        ${list.length ? list.map(r => {
+          const mins = totalMinutes(r);
+          return `<button class="sticker" data-id="${esc(r.id)}">
+            ${disc(r, '', (hash(r.id) % 15) - 7)}
+            <span class="name">${esc(r.title)}</span>
+            <span class="meta">${esc([mins ? U.fmtMinutes(mins) : '', r.cooked ? `cooked ${r.cooked}×` : ''].filter(Boolean).join(' · ') || r.site || '')}</span>
+          </button>`;
+        }).join('') : emptyState(q)}
+      </section>
+      ${syncBox()}
+      <div class="foot">
+        <span>Version ${VERSION} · build ${BUILD} · What's new: ${esc(WHATS_NEW)}</span>
+        <span class="btns">${WEB ? '<a class="ghost" href="#setup">Set up Snag it on iPhone</a>' : ''}<button class="ghost" id="export">Back up recipes</button><label class="ghost" style="cursor:pointer">Restore backup<input id="import" type="file" accept="application/json,.json" hidden></label></span>
+      </div>
+    </div>`;
+
+    const qi = document.getElementById('q');
+    qi.addEventListener('input', () => { query = qi.value; const pos = qi.selectionStart; renderLibrary(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); });
+    app.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { sort = b.dataset.sort; renderLibrary(); });
+    app.querySelectorAll('[data-group]').forEach(b => b.onclick = () => { openGroup = b.dataset.group; renderLibrary(); });
+    app.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { const t = b.dataset.tag; active = active.includes(t) ? active.filter(x => x !== t) : [...active, t]; renderLibrary(); });
+    app.querySelectorAll('[data-untag]').forEach(b => b.onclick = () => { active = active.filter(x => x !== b.dataset.untag); renderLibrary(); });
+    const clr = document.getElementById('clear-filters'); if (clr) clr.onclick = () => { active = []; renderLibrary(); };
+    app.querySelectorAll('[data-deltag]').forEach(b => b.onclick = () => deleteTag(b.dataset.deltag));
+    const nt = document.getElementById('newtag-form'); if (nt) nt.onsubmit = (e) => { e.preventDefault(); addCustomTag(document.getElementById('newtag').value); };
+    app.querySelectorAll('.sticker').forEach(b => b.onclick = () => { location.hash = 'r=' + encodeURIComponent(b.dataset.id); });
+    document.getElementById('export').onclick = exportBackup;
+    const c = document.getElementById('db-connect'); if (c) c.onclick = connectDropbox;
+    const sn = document.getElementById('db-sync'); if (sn) sn.onclick = () => runSync();
+    const dc = document.getElementById('db-off'); if (dc) dc.onclick = () => confirmBox('Disconnect Dropbox?', `Your recipes stay on ${HERE} and in Dropbox. They just stop syncing until you connect again.`, 'Disconnect', async () => { await window.SnagSync.disconnect(); });
+    document.getElementById('import').onchange = importBackup;
+    wireImageFallbacks(app);
+  }
+
+  function ago(iso) {
+    const s = Math.round((Date.now() - Date.parse(iso)) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + ' min ago';
+    if (s < 86400) return Math.round(s / 3600) + ' hr ago';
+    return new Date(iso).toLocaleDateString();
+  }
+
+  function syncBox() {
+    const dbIcon = '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M7 3 L13 7 L7 11 L1 7 Z M19 3 L25 7 L19 11 L13 7 Z M7 11 L13 15 L7 19 L1 15 Z M19 11 L25 15 L19 19 L13 15 Z M7 20.5 L13 16.5 L19 20.5 L13 24.5 Z" fill="#2b59ff"/></svg>';
+    if (!dropbox) {
+      return `<div class="sync">${dbIcon}<span><b>Keep your recipes in Dropbox</b><br>Back them up and see the same Sticker Book on your computer, iPhone and iPad.</span>
+        <button class="db-btn" id="db-connect">Connect Dropbox</button></div>`;
+    }
+    const st = syncing ? 'Syncing…' : syncState && syncState.error ? syncState.error : syncState && syncState.at ? `Synced ${ago(syncState.at)}` : 'Connected';
+    return `<div class="sync ${syncState && syncState.error && !syncing ? 'err' : ''}">${dbIcon}<span><b>Dropbox${dropbox.account ? ' · ' + esc(dropbox.account) : ''}</b><br>${esc(st)}</span>
+      <span class="btns"><button class="db-btn" id="db-sync" ${syncing ? 'disabled' : ''}>Sync now</button><button class="ghost" id="db-off">Disconnect</button></span></div>`;
+  }
+
+  async function connectDropbox() {
+    try {
+      syncing = true; renderLibrary();
+      const r = await window.SnagSync.connect();
+      syncing = false;
+      await load(); renderLibrary();
+      toast(r && r.error ? r.error : 'Dropbox connected!');
+    } catch (e) {
+      syncing = false; renderLibrary();
+      toast(/did not approve|cancel|closed/i.test(e.message || '') ? 'Dropbox sign-in was cancelled.' : (e.message || 'Could not connect to Dropbox.'));
+    }
+  }
+
+  function filterPanel() {
+    const [, tags] = groups().find(([g]) => g === openGroup) || groups()[0];
+    const isMy = openGroup === MY;
+    return `<div class="filters">
+      <div class="tabs" role="tablist" aria-label="Sort by">
+        ${groups().map(([g]) => `<button role="tab" class="tab" data-group="${esc(g)}" aria-selected="${g === openGroup}">${esc(g)}</button>`).join('')}
+      </div>
+      <div class="chips" role="group" aria-label="${esc(openGroup)}">
+        ${tags.map(t => `<span class="tagwrap"><button class="chip tag" data-tag="${esc(t)}" aria-pressed="${active.includes(t)}">${esc(t)} <span class="n">${countOf(t)}</span></button>${isMy ? `<button class="x" data-deltag="${esc(t)}" aria-label="Delete tag ${esc(t)}">×</button>` : ''}</span>`).join('')}
+        ${isMy ? `<form id="newtag-form" class="newtag"><label class="sr" for="newtag">New tag</label><input id="newtag" maxlength="30" placeholder="Make your own tag"><button class="db-btn" type="submit">Add</button></form>` : ''}
+        ${isMy && !tags.length ? '<span class="hint">Your own groups show up here.</span>' : ''}
+      </div>
+      ${active.length ? `<div class="activebar"><span class="glabel">Showing</span>${active.map(t => `<button class="chip tag on" data-untag="${esc(t)}" aria-label="Remove filter ${esc(t)}">${esc(t)} ×</button>`).join('')}<button class="linkbtn" id="clear-filters">Show all</button></div>` : ''}
+    </div>`;
+  }
+
+  async function addCustomTag(raw, recipeId) {
+    const t = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    if (!t) return;
+    const builtIn = [...T.BUILT_IN].find(x => x.toLowerCase() === t.toLowerCase());
+    const existing = myTags().find(x => x.toLowerCase() === t.toLowerCase());
+    const name = builtIn || existing || t;
+    if (!builtIn && !existing) { customTags = [...customTags, name]; await chrome.storage.local.set({ customTags }); }
+    if (recipeId) {
+      const c = cur(recipeId);
+      if (c && !(c.tags || []).includes(name)) { c.tags = [...(c.tags || []), name]; await save(c); }
+      renderRecipe(recipeId);
+    } else { openGroup = builtIn ? (T.GROUPS.find(([, ts]) => ts.includes(builtIn)) || [MY])[0] : MY; renderLibrary(); }
+    toast(builtIn ? `“${builtIn}” is already a group` : `Added “${name}”`);
+  }
+
+  function deleteTag(t) {
+    const n = countOf(t);
+    confirmBox(`Delete the tag “${t}”?`, n ? `It comes off ${n} recipe${n === 1 ? '' : 's'}. The recipes stay.` : 'No recipes use it.', 'Delete tag', async () => {
+      customTags = customTags.filter(x => x !== t);
+      active = active.filter(x => x !== t);
+      const now = new Date().toISOString();
+      recipes.forEach(r => { if ((r.tags || []).includes(t)) { r.tags = r.tags.filter(x => x !== t); r.updatedAt = now; } });
+      await chrome.storage.local.set({ customTags });
+      await save();
+      renderLibrary();
+    });
+  }
+
+  function emptyState(q) {
+    if (q) return `<div class="empty"><div><h2>No match for “${esc(q)}”</h2><p>Try an ingredient, like “lemon”.</p></div></div>`;
+    if (active.length) return `<div class="empty"><div><h2>Nothing in ${esc(active.join(' + '))} yet</h2><p>Open a recipe and tap a group under “Sort into” to file it here.</p></div></div>`;
+    return `<div class="empty"><img src="img/hand.png" alt=""><div><h2>Nothing snagged yet</h2>
+      <p>${WEB ? 'Open a recipe in Safari, tap the <b>Share</b> button, then tap <b>Snag it</b>. The hand grabs the recipe and it lands here as a sticker.' : 'Open any recipe page, right-click, then choose <b>Add to › Import Recipe App · Snag it!</b> The hand grabs the recipe and it lands here as a sticker.'}</p></div></div>`;
+  }
+
+  function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+
+  // ---------- Recipe ----------
+  function renderRecipe(id) {
+    const r = recipes.find(x => x.id === id);
+    if (!r) { location.hash = ''; return; }
+    document.title = r.title + ' · Import Recipe App';
+    const base = r.servings || U.servingsOf(r.yield);
+    const factor = view.factor[id] || 1;
+    const servings = base ? Math.round(base * factor * 100) / 100 : null;
+    const mins = totalMinutes(r);
+    const checked = new Set(r.checked || []);
+    const doneSteps = new Set(r.doneSteps || []);
+    const cooked = r.cooked || 0;
+    const toShiny = Math.max(0, SHINY_AT - cooked);
+    const src = safeUrl(r.url);
+
+    let lastSection = '';
+    const stepHtml = (r.steps || []).map((s, i) => {
+      const head = s.section && s.section !== lastSection ? `<li class="section">${esc(s.section)}</li>` : '';
+      lastSection = s.section || lastSection;
+      return `${head}<li><button class="step ${doneSteps.has(i) ? 'done' : ''}" data-step="${i}" aria-pressed="${doneSteps.has(i)}"><span class="n">${i + 1}</span><span>${esc(s.text)}</span></button></li>`;
+    }).join('');
+
+    const ingHtml = (r.ingredients || []).map((line, i) => {
+      const out = U.render(line, factor, view.mode);
+      const on = checked.has(i);
+      return `<li><label><input type="checkbox" data-ing="${i}" ${on ? 'checked' : ''}><span class="${on ? 'done' : ''}">${out.amount ? `<span class="amt">${esc(out.amount)}</span> ` : ''}${esc(out.text)}</span></label></li>`;
+    }).join('');
+
+    app.innerHTML = `<header class="rhead"><div class="wrapper">
+        <div class="bar">
+          <button class="round" id="back" aria-label="Back to Sticker Book"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3 L5 9 L11 15" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          ${src ? `<a class="source" href="${esc(src)}" target="_blank" rel="noopener">from ${esc(r.site || new URL(src).hostname)}</a>` : ''}
+        </div>
+        <div class="hero" data-id="${esc(r.id)}">${disc(r)}
+          <div><h1>${esc(r.title)}</h1>
+            <div class="facts">
+              ${mins ? `<span class="fact">${U.fmtMinutes(mins)}</span>` : ''}
+              ${r.yield ? `<span class="fact">${esc(r.yield)}</span>` : ''}
+              ${r.cuisine ? `<span class="fact">${esc(r.cuisine)}</span>` : ''}
+              <span class="fact">${r.ingredients.length} ingredients · ${r.steps.length} steps</span>
+            </div></div></div>
+        <div class="progress"><span>${cooked >= SHINY_AT ? `Shiny! Cooked ${cooked} times` : `Cooked ${cooked} time${cooked === 1 ? '' : 's'} · ${toShiny} more to go shiny`}</span>
+          <span class="track"><i style="width:${Math.min(100, cooked / SHINY_AT * 100)}%"></i></span></div>
+      </div></header>
+      <section class="rbody"><div class="wrapper">
+        <div class="controls">
+          <div class="stepper" role="group" aria-label="Servings">
+            <button id="less" aria-label="Fewer servings">−</button>
+            <span>${servings ? `Serves ${U.nice(servings)}` : `${U.nice(factor)}× recipe`}</span>
+            <button id="more" aria-label="More servings">+</button>
+          </div>
+          <div class="seg" role="group" aria-label="Units">
+            <button data-mode="as" aria-pressed="${view.mode === 'as'}">Cups</button>
+            <button data-mode="grams" aria-pressed="${view.mode === 'grams'}">Grams</button>
+          </div>
+          ${factor !== 1 ? '<button class="ghost" id="reset">Original amount</button>' : ''}
+        </div>
+        <div class="sortinto">
+          <div class="sorthead"><span class="glabel">Sort into</span>
+            ${(r.tags || []).length ? (r.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join('') : '<span class="hint">Tap a group below to file this recipe.</span>'}</div>
+          ${groups().map(([g, tags]) => {
+            const picked = tags.filter(t => (r.tags || []).includes(t));
+            return `<details data-details="${esc(g)}" ${openDetails.has(g) ? 'open' : ''}><summary><b>${esc(g)}</b>${picked.length ? ' · ' + esc(picked.join(', ')) : ''}</summary>
+              <div class="chips">${tags.map(t => `<button class="chip tag" data-settag="${esc(t)}" aria-pressed="${(r.tags || []).includes(t)}">${esc(t)}</button>`).join('')}
+              ${g === MY ? `<form class="newtag" id="rtag-form"><label class="sr" for="rtag">New tag</label><input id="rtag" maxlength="30" placeholder="Make your own"><button class="db-btn" type="submit">Add</button></form>` : ''}</div></details>`;
+          }).join('')}
+        </div>
+        <div class="cols">
+          <div><h2>Ingredients</h2><ul class="ings">${ingHtml || '<li>No ingredients found on the page.</li>'}</ul></div>
+          <div><h2>Steps</h2><ol class="steps">${stepHtml || '<li>No steps found on the page.</li>'}</ol></div>
+        </div>
+        <div class="actions">
+          <button class="cta" id="cooked">I cooked it!</button>
+          <button class="ghost" id="clear">Clear ticks</button>
+          <button class="ghost" id="del">Delete sticker</button>
+        </div>
+        <p class="note">${r.method === 'page-text' ? 'This page had no recipe data, so Snag read the page text. Check the list looks right.' : r.method === 'selection' ? 'Snagged from the text you selected.' : 'Snagged from the recipe data on the page.'} Grams are converted from cups using typical weights.</p>
+      </div></section>`;
+
+    document.getElementById('back').onclick = () => { location.hash = ''; };
+    const step = (dir) => {
+      const steps = base ? null : [0.25, 0.5, 1, 1.5, 2, 3, 4];
+      let f = factor;
+      if (base) { const next = Math.max(1, Math.round(base * f) + dir); f = next / base; }
+      else { const i = steps.indexOf(f); f = steps[Math.min(steps.length - 1, Math.max(0, (i < 0 ? 2 : i) + dir))]; }
+      view.factor[id] = f; renderRecipe(id);
+    };
+    document.getElementById('less').onclick = () => step(-1);
+    document.getElementById('more').onclick = () => step(1);
+    const reset = document.getElementById('reset');
+    if (reset) reset.onclick = () => { view.factor[id] = 1; renderRecipe(id); };
+    app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { view.mode = b.dataset.mode; localStorage.setItem('snag-mode', view.mode); renderRecipe(id); });
+    app.querySelectorAll('[data-ing]').forEach(cb => cb.onchange = () => {
+      const c = cur(id); if (!c) return;
+      const i = +cb.dataset.ing; const s = new Set(c.checked || []);
+      cb.checked ? s.add(i) : s.delete(i);
+      c.checked = [...s]; cb.nextElementSibling.classList.toggle('done', cb.checked); save(c);
+    });
+    app.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+      const c = cur(id); if (!c) return;
+      const i = +b.dataset.step; const s = new Set(c.doneSteps || []);
+      s.has(i) ? s.delete(i) : s.add(i);
+      c.doneSteps = [...s]; b.classList.toggle('done', s.has(i)); b.setAttribute('aria-pressed', s.has(i)); save(c);
+    });
+    app.querySelectorAll('[data-settag]').forEach(b => b.onclick = () => {
+      const c = cur(id); if (!c) return;
+      const t = b.dataset.settag; const s = new Set(c.tags || []);
+      s.has(t) ? s.delete(t) : s.add(t);
+      const order = groups().flatMap(([, ts]) => ts);
+      c.tags = order.filter(x => s.has(x));
+      b.setAttribute('aria-pressed', s.has(t)); save(c);
+      renderRecipe(id);
+    });
+    app.querySelectorAll('[data-details]').forEach(d => d.addEventListener('toggle', () => { d.open ? openDetails.add(d.dataset.details) : openDetails.delete(d.dataset.details); }));
+    const rf = document.getElementById('rtag-form'); if (rf) rf.onsubmit = (e) => { e.preventDefault(); openDetails.add(MY); addCustomTag(document.getElementById('rtag').value, id); };
+    document.getElementById('cooked').onclick = async () => {
+      const c = cur(id); if (!c) return;
+      c.cooked = (c.cooked || 0) + 1; c.checked = []; c.doneSteps = [];
+      await save(c);
+      renderRecipe(id);
+      toast(c.cooked === SHINY_AT ? 'Your sticker went shiny!' : 'Nice! Logged another cook.');
+    };
+    document.getElementById('clear').onclick = async () => { const c = cur(id); if (!c) return; c.checked = []; c.doneSteps = []; await save(c); renderRecipe(id); };
+    document.getElementById('del').onclick = () => confirmBox(`Delete “${r.title}”?`, dropbox ? `The sticker is removed from ${HERE} and from Dropbox.` : `The sticker and your ticks are removed from ${HERE}.`, 'Delete', async () => {
+      await window.SnagSync.markDeleted(id);
+      recipes = recipes.filter(x => x.id !== id); location.hash = ''; await save();
+    });
+    wireImageFallbacks(app);
+    if (lastRecipe !== id) window.scrollTo(0, 0);
+    lastRecipe = id;
+  }
+
+  // ---------- Helpers ----------
+  function toast(msg) {
+    const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+    document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+  }
+
+  function confirmBox(title, body, okLabel, onOk) {
+    dialog.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><h2 id="dlg-t">${esc(title)}</h2><p style="margin:0">${esc(body)}</p>
+      <div class="row"><button class="ghost" id="dlg-no">Keep it</button><button class="danger" id="dlg-ok">${esc(okLabel)}</button></div></div>`;
+    dialog.hidden = false;
+    const close = () => { dialog.hidden = true; dialog.innerHTML = ''; };
+    document.getElementById('dlg-no').onclick = close;
+    document.getElementById('dlg-ok').onclick = () => { close(); onOk(); };
+    dialog.onclick = (e) => { if (e.target === dialog) close(); };
+    document.getElementById('dlg-no').focus();
+  }
+
+  function exportBackup() {
+    const blob = new Blob([JSON.stringify({ app: 'import-recipe-app', version: VERSION, exportedAt: new Date().toISOString(), recipes }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'snag-recipes-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  async function importBackup(e) {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      const incoming = Array.isArray(data) ? data : data.recipes;
+      if (!Array.isArray(incoming)) throw new Error('bad');
+      const byId = new Map(recipes.map(r => [r.id, r]));
+      let added = 0;
+      for (const r of incoming) {
+        if (!r || typeof r !== 'object' || !r.id || !r.title || !Array.isArray(r.ingredients) || !Array.isArray(r.steps)) continue;
+        if (!byId.has(r.id)) added++;
+        const copy = { ...r }; delete copy._rev; delete copy._syncedAt;
+        byId.set(r.id, copy);
+      }
+      recipes = [...byId.values()].sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
+      await save();
+      toast(`Restored ${added} new recipe${added === 1 ? '' : 's'}.`);
+    } catch (err) { toast('That file isn’t a Snag backup.'); }
+  }
+
+  function render() {
+    if (WEB && location.hash === '#setup') { lastRecipe = null; return WEB.renderSetup(app, toast); }
+    const id = route();
+    if (!id) lastRecipe = null;
+    id ? renderRecipe(id) : renderLibrary();
+  }
+
+  // The phone version first finishes a Dropbox sign-in or a new snag carried in the address.
+  async function start() {
+    const msg = WEB ? await WEB.boot() : null;
+    await load(); render();
+    if (WEB) WEB.afterRender(msg, toast);
+    if (dropbox && !(msg && msg.synced)) runSync();
+  }
+  start();
+})();
