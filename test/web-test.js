@@ -38,24 +38,34 @@ const CODE = fs.readFileSync(process.argv[2], 'utf8');
     await p2.close();
     return url;
   }
-  // Shortcut on a page: that same tab turns into Snag with the new sticker.
+  // Shortcut: run the code on the page -> Copy to Clipboard -> Open URLs .../#paste -> tap Add.
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8766' });
   async function snagIn(site) {
+    const p1 = await ctx.newPage();
+    await p1.goto('http://localhost:8765/' + site);
+    const text = await p1.evaluate((code) => new Promise(res => { window.completion = res; (0, eval)(code); }), CODE);
+    await p1.close();
     const p2 = await ctx.newPage();
     p2.on('pageerror', e => errors.push(e.message));
-    await p2.goto('http://localhost:8765/' + site);
-    const nav = p2.waitForURL(u => u.port === '8766', { timeout: 5000 });
-    const done = await p2.evaluate((code) => new Promise(res => { window.completion = res; (0, eval)(code); }), CODE);
-    await nav; await p2.waitForTimeout(800);
+    await p2.goto('http://localhost:8766/#paste');
+    await p2.evaluate((t) => navigator.clipboard.writeText(t), text);
+    await p2.waitForTimeout(300);
+    if (site === 'jsonld.html') await p2.screenshot({ path: OUT + '/web-paste.png' });
+    await p2.locator('#paste-go').click();
+    await p2.waitForTimeout(800);
     const big = await p2.locator('.sbox .big').innerText().catch(() => '(none)');
-    return { p2, done, big, len: p2.url().length };
+    return { p2, big, len: text.length };
   }
   let t = await snagIn('jsonld.html');
-  console.log('completion:', t.done, '| url length', t.len, '| says', t.big);
+  console.log('clipboard text length', t.len, '| says', t.big);
   await t.p2.screenshot({ path: OUT + '/web-snagged.png' });
   await t.p2.waitForTimeout(4000);
   console.log('hash after', new URL(t.p2.url()).hash.slice(0, 20), '| title', await t.p2.locator('.hero h1').innerText());
   await t.p2.close();
   for (const s of ['plain.html', 'sections.html', 'none.html', 'jsonld.html']) { t = await snagIn(s); console.log(s, '->', t.big); await t.p2.close(); }
+  // Clipboard holding something else.
+  const p3 = await ctx.newPage(); await p3.goto('http://localhost:8766/#paste'); await p3.evaluate(() => navigator.clipboard.writeText('hello')); await p3.locator('#paste-go').click(); await p3.waitForTimeout(300);
+  console.log('wrong clipboard ->', await p3.locator('#paste-help').innerText()); await p3.close();
   await page.goto('http://localhost:8766/'); await page.reload(); await page.waitForTimeout(400);
   console.log('stickers', await page.locator('.sticker').count());
   await page.screenshot({ path: OUT + '/web-library.png', fullPage: true });

@@ -28,3 +28,7 @@ a.ghost { display: inline-flex; align-items: center; text-decoration: none; colo
 @keyframes s-card { 0%, 45% { opacity: 1; transform: rotate(-4deg); } 55% { transform: translateY(6px) rotate(-6deg); } 100% { opacity: 1; transform: translateY(-120vh) rotate(-10deg); } }
 @keyframes s-up { to { transform: translateY(0); } }
 .snagged.still .shand, .snagged.still .scard { display: none; } .snagged.still .sbox { animation: none; transform: none; }
+.paste { text-align: center; } .paste .phand { width: 120px; margin-top: 10px; }
+.paste .cta.big { font-size: 22px; padding: 18px 26px; margin: 18px auto 6px; display: block; width: 100%; max-width: 420px; }
+.paste textarea { max-width: 420px; }
+.paste .cta.big { background: var(--pink); color: #fff; box-shadow: 0 6px 0 var(--pink-d); border: 0; border-radius: 22px; }

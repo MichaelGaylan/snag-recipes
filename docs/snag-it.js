@@ -1,7 +1,7 @@
 // Snag it — reads the recipe on this page and opens it in your Sticker Book.
 // The first line starts with: // Snag it. The last line is: // end of Snag it
+// The recipe goes to Snag through the clipboard: Copy to Clipboard, then Open URLs https://michaelgaylan.github.io/snag-recipes/#paste
 (function () {
-var SNAG_APP = "https://michaelgaylan.github.io/snag-recipes/";
 try {
 // Import Recipe App (Snag) — the recipe sifter.
 // Runs inside the page. Order: schema.org Recipe data (JSON-LD), then microdata,
@@ -258,15 +258,10 @@ try {
 
   var r = null;
   try { r = window.__snagSift(String(window.getSelection() || '')); } catch (e) { r = null; }
-  var go = SNAG_APP + '#nothing';
-  if (r && ((r.ingredients || []).length || (r.steps || []).length)) {
-    if (r.description && r.description.length > 300) r.description = r.description.slice(0, 300);
-    delete r.keywords;
-    go = SNAG_APP + '#add=' + encodeURIComponent(JSON.stringify(r));
-  }
-  // Open Snag in this same tab. A recipe makes a long address, too long for the Open URLs action.
-  window.location.href = go;
-  completion('Snagged');
-} catch (e) { window.location.href = SNAG_APP + '#nothing'; completion('Snagged'); }
+  if (!r || !((r.ingredients || []).length || (r.steps || []).length)) { completion('{"snag":1,"nothing":true}'); return; }
+  if (r.description && r.description.length > 600) r.description = r.description.slice(0, 600);
+  r.snag = 1;
+  completion(JSON.stringify(r));
+} catch (e) { completion('{"snag":1,"nothing":true}'); }
 })();
 // end of Snag it

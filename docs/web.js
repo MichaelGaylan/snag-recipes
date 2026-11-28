@@ -34,7 +34,7 @@
     }
     if (!h.startsWith('#add=')) return null;
     let parsed = null;
-    try { parsed = cleanRecipe(JSON.parse(decodeURIComponent(h.slice(5)))); } catch (e) { parsed = null; }
+    try { const j = JSON.parse(decodeURIComponent(h.slice(5))); parsed = j && j.nothing ? null : cleanRecipe(j); } catch (e) { parsed = null; }
     if (!parsed) { history.replaceState(null, '', location.pathname); return { nothing: true }; }
     const { saved, existed } = await window.SnagStore.saveRecipe(parsed.recipe);
     history.replaceState(null, '', location.pathname + '#r=' + encodeURIComponent(saved.id));
@@ -70,6 +70,31 @@
     el.querySelector('[data-close]').onclick = close;
     el.querySelector('[data-close]').focus({ preventScroll: true });
     if (!msg.nothing) setTimeout(close, 4200);
+  }
+
+  // ---------- #paste: the Shortcut copied the recipe; one tap brings it in ----------
+  function renderPaste(app) {
+    document.title = 'Add your snag · Import Recipe App';
+    app.innerHTML = `<div class="wrapper setup paste">
+      <img class="phand" src="img/hand.png" alt="">
+      <h1>Your recipe is ready</h1>
+      <button class="cta big" id="paste-go">Add it to my Sticker Book</button>
+      <p class="hint" id="paste-help">If your iPhone shows a <b>Paste</b> button, tap it.</p>
+      <div id="paste-manual" hidden><p class="hint">Press and hold in the box below, tap <b>Paste</b>, then tap <b>Add</b>.</p>
+        <textarea id="paste-box" rows="3" aria-label="Paste the recipe here"></textarea>
+        <button class="db-btn" id="paste-add">Add</button></div>
+      <p><a class="ghost" href="#">Back to Sticker Book</a></p></div>`;
+    const take = (text) => {
+      let ok = false;
+      try { const j = JSON.parse(text); ok = j && j.snag === 1; } catch (e) {}
+      if (!ok) { document.getElementById('paste-manual').hidden = false; document.getElementById('paste-help').textContent = "That wasn't a Snag recipe. Go back to the recipe page and tap Share › Snag It again."; return; }
+      location.hash = 'add=' + encodeURIComponent(text);
+    };
+    document.getElementById('paste-go').onclick = async () => {
+      try { take(await navigator.clipboard.readText()); }
+      catch (e) { document.getElementById('paste-manual').hidden = false; document.getElementById('paste-box').focus(); }
+    };
+    document.getElementById('paste-add').onclick = () => take(document.getElementById('paste-box').value);
   }
 
   // ---------- Setup page ----------
@@ -111,8 +136,9 @@
         <li>The action shows up as a box that says <i>Run JavaScript on Web Page</i>. If you don't see any code under it, tap the small arrow <b>›</b> on the right edge of that box (or <b>Show More</b>) to open it.</li>
         <li>You now see sample code that starts with <i>var result = [];</i>. Tap anywhere in that code, then tap it again and choose <b>Select All</b>, then tap <b>Paste</b>. The code from step 3 replaces the sample. Paste it here in the code, <b>not</b> in the Search Actions box. The code's first line must say <i>// Snag it — reads the recipe…</i> and its last line <i>// end of Snag it</i>.</li>
         <li>Tap an empty part of the screen to put the keyboard away. There's no Save button: Shortcuts saves as you go.</li>
-        <li>If the words <i>Web Page</i> look faint, tap them and choose <b>Shortcut Input</b>.</li>
-        <li>Don't add any other action. Snag it opens Snag by itself.</li>
+        <li>Tap <b>Search Actions</b>, type <b>Copy to Clipboard</b>, and tap it. It says <i>Copy JavaScript Result to clipboard</i>.</li>
+        <li>Tap <b>Search Actions</b>, type <b>Open URLs</b>, and tap it. If a blue word is already filled in after <i>Open</i>, tap it and choose <b>Clear Variable</b>. Then tap the empty <i>URL</i> spot and type <b>https://michaelgaylan.github.io/snag-recipes/#paste</b> and tap <b>Done</b> on the keyboard.</li>
+        <li>You now have three boxes: Run JavaScript on Web Page, Copy to Clipboard, Open.</li>
         <li>Tap the <b>ⓘ</b> button at the bottom, switch on <b>Show in Share Sheet</b>, then tap <b>Done</b>.</li>
         <li>At the top, tap <b>Any</b> next to <i>Receive</i>, tap <b>Clear</b>, switch on only <b>Safari web pages</b>, then tap outside the list.</li>
         <li>Tap <b>Done</b> at the top right.</li></ol></section>
@@ -121,7 +147,7 @@
         <li>Open any recipe in <b>Safari</b>.</li>
         <li>Tap <b>Share</b>, scroll down, and tap <b>Snag it</b>.</li>
         <li>The first time, tap <b>Allow</b> (or <b>Always Allow</b>) when it asks to run on the page. Don't use the ▶ button inside Shortcuts: it has no page to read.</li>
-        <li>Snag opens with the recipe as a new sticker.</li></ol>
+        <li>Snag opens. Tap <b>Add it to my Sticker Book</b>, then <b>Paste</b> if your iPhone asks.</li></ol>
         <p class="hint">Snag it opens in Safari. Tap <b>Connect Dropbox</b> there once, and once more in the home-screen Snag, so every snag reaches your laptop and your home screen.</p></section>
       <p><a class="ghost" href="#">Back to Sticker Book</a></p>
     </div>`;
@@ -136,5 +162,5 @@
     };
   }
 
-  window.SnagWeb = { boot, afterRender, renderSetup, cleanRecipe, APP_URL };
+  window.SnagWeb = { boot, afterRender, renderSetup, renderPaste, cleanRecipe, APP_URL };
 })();

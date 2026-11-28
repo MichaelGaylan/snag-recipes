@@ -83,7 +83,7 @@
   // A new snag can arrive while the phone app is already open.
   window.addEventListener('hashchange', () => (WEB && /^#(add=|nothing)/.test(location.hash) ? start() : render()));
 
-  const onLibrary = () => !route() && location.hash !== '#setup';
+  const onLibrary = () => !route() && !/^#(setup|paste)$/.test(location.hash);
   function route() {
     const m = location.hash.match(/^#r=(.+)$/);
     return m ? decodeURIComponent(m[1]) : null;
@@ -450,6 +450,7 @@
 
   function render() {
     if (WEB && location.hash === '#setup') { lastRecipe = null; return WEB.renderSetup(app, toast); }
+    if (WEB && location.hash === '#paste') { lastRecipe = null; return WEB.renderPaste(app, toast); }
     const id = route();
     if (!id) lastRecipe = null;
     id ? renderRecipe(id) : renderLibrary();
