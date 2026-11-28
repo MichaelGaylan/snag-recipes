@@ -96,7 +96,8 @@
       <section class="card"><h2><span class="num">2</span> Allow Shortcuts to read recipe pages</h2><ol>
         <li>Open the <b>Settings</b> app.</li>
         <li>Tap <b>Apps</b>, then <b>Shortcuts</b>, then <b>Advanced</b>.</li>
-        <li>Switch on <b>Allow Running Scripts</b>.</li></ol></section>
+        <li>Switch on <b>Allow Running Scripts</b>.</li></ol>
+        <p class="hint">Skipped this? Snag it will say <i>scripting actions are disabled</i>. Come back and switch it on.</p></section>
 
       <section class="card"><h2><span class="num">3</span> Copy the Snag it code</h2>
         <button class="cta" id="copy">Copy the code</button>
@@ -108,7 +109,7 @@
         <li>Tap the name at the top, choose <b>Rename</b>, type <b>Snag it</b>, tap <b>Done</b>.</li>
         <li>Tap <b>Search Actions</b> at the bottom, type <b>Run JavaScript</b>, and tap <b>Run JavaScript on Web Page</b>.</li>
         <li>The action shows up as a box that says <i>Run JavaScript on Web Page</i>. If you don't see any code under it, tap the small arrow <b>›</b> on the right edge of that box (or <b>Show More</b>) to open it.</li>
-        <li>You now see sample code that starts with <i>var result = [];</i>. Tap anywhere in that code, then tap it again and choose <b>Select All</b>, then tap <b>Paste</b>. The code from step 3 replaces the sample.</li>
+        <li>You now see sample code that starts with <i>var result = [];</i>. Tap anywhere in that code, then tap it again and choose <b>Select All</b>, then tap <b>Paste</b>. The code from step 3 replaces the sample. Paste it here in the code, <b>not</b> in the Search Actions box.</li>
         <li>Tap <b>Search Actions</b> again, type <b>Open URLs</b>, and tap <b>Open URLs</b>. It should say <i>Open JavaScript Result</i>.</li>
         <li>Tap the <b>ⓘ</b> button at the bottom, switch on <b>Show in Share Sheet</b>, then tap <b>Done</b>.</li>
         <li>At the top, tap <b>Any</b> next to <i>Receive</i>, tap <b>Clear</b>, switch on only <b>Safari web pages</b>, then tap outside the list.</li>
