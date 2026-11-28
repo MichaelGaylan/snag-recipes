@@ -85,13 +85,13 @@
       <p><a class="ghost" href="#">Back to Sticker Book</a></p></div>`;
     const help = document.getElementById('paste-help');
     const take = (text) => {
-      text = String(text || '').trim();
+      text = String(text || '').trim(); const raw = text;
       const m = text.match(/Snag recipe ([A-Za-z0-9+/=]+)/);
       if (m) { try { text = decodeURIComponent(escape(atob(m[1]))); } catch (e) { text = ''; } }
       let ok = false;
       try { const j = JSON.parse(text); ok = j && j.snag === 1; } catch (e) {}
       if (ok) { location.hash = 'add=' + encodeURIComponent(text); return; }
-      help.innerHTML = text ? "That isn't a Snag recipe. Go back to the recipe page and tap <b>Share › Snag It</b> again." : "The clipboard is empty. Go back to the recipe page and tap <b>Share › Snag It</b> again.";
+      help.innerHTML = text ? "That isn't a Snag recipe. Go back to the recipe page and tap <b>Share › Snag It</b> again. (Your clipboard starts with: <i>" + esc(raw.slice(0, 60)) + "</i>)" : "The clipboard is empty. Go back to the recipe page and tap <b>Share › Snag It</b> again.";
     };
     document.getElementById('paste-go').onclick = async () => {
       try { take(await navigator.clipboard.readText()); }
