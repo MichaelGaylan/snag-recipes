@@ -19,14 +19,18 @@ for n in (180, 192, 512):
 # The code pasted into the Shortcut's "Run JavaScript on Web Page" action.
 sifter = open(os.path.join(EXT, 'sifter.js')).read()
 code = ("// Snag it — reads the recipe on this page and opens it in your Sticker Book.\n"
-        "var SNAG_APP = " + json.dumps(APP_URL) + ";\n" + sifter + "\n"
+        "// The first line starts with: // Snag it. The last line is: // end of Snag it\n"
         "(function () {\n"
+        "var SNAG_APP = " + json.dumps(APP_URL) + ";\n"
+        "try {\n" + sifter + "\n"
         "  var r = null;\n"
         "  try { r = window.__snagSift(String(window.getSelection() || '')); } catch (e) { r = null; }\n"
         "  if (!r || !((r.ingredients || []).length || (r.steps || []).length)) { completion(SNAG_APP + '#nothing'); return; }\n"
         "  if (r.description && r.description.length > 600) r.description = r.description.slice(0, 600);\n"
         "  completion(SNAG_APP + '#add=' + encodeURIComponent(JSON.stringify(r)));\n"
-        "})();\n")
+        "} catch (e) { completion(SNAG_APP + '#nothing'); }\n"
+        "})();\n"
+        "// end of Snag it\n")
 open(OUT + '/snag-it.js', 'w').write(code)
 ver = [l for l in open(os.path.join(EXT, 'app.js')) if 'const BUILD' in l][0].split("'")[1]
 open(OUT + '/sw.js', 'w').write(open(os.path.join(HERE, 'sw.template.js')).read().replace('__BUILD__', ver))

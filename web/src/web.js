@@ -109,7 +109,8 @@
         <li>Tap the name at the top, choose <b>Rename</b>, type <b>Snag it</b>, tap <b>Done</b>.</li>
         <li>Tap <b>Search Actions</b> at the bottom, type <b>Run JavaScript</b>, and tap <b>Run JavaScript on Web Page</b>.</li>
         <li>The action shows up as a box that says <i>Run JavaScript on Web Page</i>. If you don't see any code under it, tap the small arrow <b>›</b> on the right edge of that box (or <b>Show More</b>) to open it.</li>
-        <li>You now see sample code that starts with <i>var result = [];</i>. Tap anywhere in that code, then tap it again and choose <b>Select All</b>, then tap <b>Paste</b>. The code from step 3 replaces the sample. Paste it here in the code, <b>not</b> in the Search Actions box.</li>
+        <li>You now see sample code that starts with <i>var result = [];</i>. Tap anywhere in that code, then tap it again and choose <b>Select All</b>, then tap <b>Paste</b>. The code from step 3 replaces the sample. Paste it here in the code, <b>not</b> in the Search Actions box. The code's first line must say <i>// Snag it — reads the recipe…</i> and its last line <i>// end of Snag it</i>.</li>
+        <li>If the words <i>Web Page</i> in that box look faint, tap them and choose <b>Shortcut Input</b>.</li>
         <li>Tap an empty part of the screen to put the keyboard away. There's no Save button: Shortcuts saves as you go.</li>
         <li>Tap <b>Search Actions</b> again, type <b>Open URLs</b>, and tap <b>Open URLs</b>. It goes under the JavaScript box.</li>
         <li>Check that it says <b>Open JavaScript Result</b>. If it says <i>Open URL</i> in faint blue instead, tap that faint <i>URL</i> word and choose <b>JavaScript Result</b>. Without this, Snag it says <i>No URL Specified</i>.</li>

@@ -1,5 +1,8 @@
 // Snag it — reads the recipe on this page and opens it in your Sticker Book.
+// The first line starts with: // Snag it. The last line is: // end of Snag it
+(function () {
 var SNAG_APP = "https://michaelgaylan.github.io/snag-recipes/";
+try {
 // Import Recipe App (Snag) — the recipe sifter.
 // Runs inside the page. Order: schema.org Recipe data (JSON-LD), then microdata,
 // then a best guess from the page's headings and lists, then the user's selection.
@@ -253,10 +256,11 @@ var SNAG_APP = "https://michaelgaylan.github.io/snag-recipes/";
   };
 })();
 
-(function () {
   var r = null;
   try { r = window.__snagSift(String(window.getSelection() || '')); } catch (e) { r = null; }
   if (!r || !((r.ingredients || []).length || (r.steps || []).length)) { completion(SNAG_APP + '#nothing'); return; }
   if (r.description && r.description.length > 600) r.description = r.description.slice(0, 600);
   completion(SNAG_APP + '#add=' + encodeURIComponent(JSON.stringify(r)));
+} catch (e) { completion(SNAG_APP + '#nothing'); }
 })();
+// end of Snag it
