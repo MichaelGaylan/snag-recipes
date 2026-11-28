@@ -32,3 +32,5 @@ a.ghost { display: inline-flex; align-items: center; text-decoration: none; colo
 .paste .cta.big { font-size: 22px; padding: 18px 26px; margin: 18px auto 6px; display: block; width: 100%; max-width: 420px; }
 .paste textarea { max-width: 420px; }
 .paste .cta.big { background: var(--pink); color: #fff; box-shadow: 0 6px 0 var(--pink-d); border: 0; border-radius: 22px; }
+.setup .getit { display: block; text-align: center; text-decoration: none; background: var(--pink); color: #fff; box-shadow: 0 6px 0 var(--pink-d); border-radius: 22px; padding: 16px; font-size: 22px; margin: 8px 0 12px; }
+.setup details.card summary { cursor: pointer; } .setup h3 { margin: 14px 0 6px; font-family: Baloo, Nunito, sans-serif; }

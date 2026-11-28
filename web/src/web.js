@@ -114,27 +114,36 @@
     app.innerHTML = `<div class="wrapper setup">
       <div class="bar"><a class="round" href="#" aria-label="Back to Sticker Book"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3 L5 9 L11 15" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
       <h1>Set up Snag it</h1>
-      <p class="lead">Do this once on each iPhone or iPad. It takes about 5 minutes.</p>
+      <p class="lead">Do this once on each iPhone or iPad. It takes about 2 minutes.</p>
       ${isPhone ? '' : '<p class="warn">Open this page on your iPhone or iPad to copy the code there.</p>'}
-      ${standalone ? '<p class="warn">You opened this from the home screen. Steps 1 and 2 are already done.</p>' : ''}
+      
 
-      <section class="card"><h2><span class="num">1</span> Put Snag on your home screen</h2><ol>
-        <li>In Safari, tap the <b>Share</b> button (the square with an arrow pointing up).</li>
-        <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
-        <li>Leave <b>Open as Web App</b> switched on, then tap <b>Add</b>.</li></ol></section>
-
-      <section class="card"><h2><span class="num">2</span> Allow Shortcuts to read recipe pages</h2><ol>
+      <section class="card"><h2><span class="num">1</span> Allow Shortcuts to read recipe pages</h2><ol>
         <li>Open the <b>Settings</b> app.</li>
         <li>Tap <b>Apps</b>, then <b>Shortcuts</b>, then <b>Advanced</b>.</li>
-        <li>Switch on <b>Allow Running Scripts</b>.</li></ol>
-        <p class="hint">Skipped this? Snag it will say <i>scripting actions are disabled</i>. Come back and switch it on.</p></section>
+        <li>Switch on <b>Allow Running Scripts</b>.</li></ol></section>
 
-      <section class="card"><h2><span class="num">3</span> Copy the Snag it code</h2>
+      <section class="card"><h2><span class="num">2</span> Get the Snag It button</h2>
+        <a class="cta big getit" href="https://www.icloud.com/shortcuts/67089762ba924920809f5ef2fc880a2a">Get Snag It</a>
+        <p>It opens the Shortcuts app. Tap <b>Add Shortcut</b>. That's it.</p></section>
+
+      <section class="card"><h2><span class="num">3</span> Put Snag on your home screen</h2><ol>
+        <li>In Safari, tap the <b>Share</b> button (the square with an arrow pointing up).</li>
+        <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol></section>
+
+      <section class="card"><h2><span class="num">4</span> Snag your first recipe</h2><ol>
+        <li>Open any recipe in <b>Safari</b>.</li>
+        <li>Tap <b>Share</b>, scroll down, and tap <b>Snag It</b>. The first time, tap <b>Allow</b>.</li>
+        <li>Snag opens. Tap <b>Add it to my Sticker Book</b>, then <b>Paste</b> if your iPhone asks.</li></ol>
+        <p class="hint">Tap <b>Connect Dropbox</b> at the bottom of the Sticker Book, in Safari and in the home-screen Snag, so your recipes match your laptop.</p></section>
+
+      <details class="card"><summary><b>Build the shortcut by hand instead</b> (only if the button doesn't work)</summary>
+      <h3>A. Copy the Snag it code</h3>
         <button class="cta" id="copy">Copy the code</button>
         <p class="hint" id="copied" hidden>Copied! Now go to step 4.</p>
-        <details><summary>Show the code instead</summary><textarea id="code" readonly rows="6" aria-label="Snag it code"></textarea></details></section>
+        <details><summary>Show the code instead</summary><textarea id="code" readonly rows="6" aria-label="Snag it code"></textarea></details>
 
-      <section class="card"><h2><span class="num">4</span> Make the Snag it shortcut</h2><ol>
+      <h3>B. Make the shortcut</h3><ol>
         <li>Open the <b>Shortcuts</b> app and tap <b>+</b> at the top right.</li>
         <li>Tap the name at the top, choose <b>Rename</b>, type <b>Snag it</b>, tap <b>Done</b>.</li>
         <li>Tap <b>Search Actions</b> at the bottom, type <b>Run JavaScript</b>, and tap <b>Run JavaScript on Web Page</b>.</li>
@@ -146,14 +155,9 @@
         <li>You now have three boxes: Run JavaScript on Web Page, Copy to Clipboard, Open.</li>
         <li>Tap the <b>ⓘ</b> button at the bottom, switch on <b>Show in Share Sheet</b>, then tap <b>Done</b>.</li>
         <li>At the top, tap <b>Any</b> next to <i>Receive</i>, tap <b>Clear</b>, switch on only <b>Safari web pages</b>, then tap outside the list.</li>
-        <li>Tap <b>Done</b> at the top right.</li></ol></section>
+        <li>Tap <b>Done</b> at the top right.</li></ol>
 
-      <section class="card"><h2><span class="num">5</span> Snag your first recipe</h2><ol>
-        <li>Open any recipe in <b>Safari</b>.</li>
-        <li>Tap <b>Share</b>, scroll down, and tap <b>Snag it</b>.</li>
-        <li>The first time, tap <b>Allow</b> (or <b>Always Allow</b>) when it asks to run on the page. Don't use the ▶ button inside Shortcuts: it has no page to read.</li>
-        <li>Snag opens. Tap <b>Add it to my Sticker Book</b>, then <b>Paste</b> if your iPhone asks.</li></ol>
-        <p class="hint">Snag it opens in Safari. Tap <b>Connect Dropbox</b> there once, and once more in the home-screen Snag, so every snag reaches your laptop and your home screen.</p></section>
+      </details>
       <p><a class="ghost" href="#">Back to Sticker Book</a></p>
     </div>`;
     try { if (!code) code = await (await fetch('snag-it.js', { cache: 'no-cache' })).text(); } catch (e) { code = ''; }
