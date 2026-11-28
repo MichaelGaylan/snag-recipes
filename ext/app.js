@@ -1,8 +1,8 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.4.0';
-  const BUILD = '2026.11.27-4';
-  const WHATS_NEW = 'Snag on iPhone and iPad: the same Sticker Book, synced through Dropbox.';
+  const VERSION = '0.5.0';
+  const BUILD = '2026.11.28-1';
+  const WHATS_NEW = 'Snag on Android: install the app, then Share › Snag from Chrome.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;
@@ -163,7 +163,7 @@
       ${syncBox()}
       <div class="foot">
         <span>Version ${VERSION} · build ${BUILD} · What's new: ${esc(WHATS_NEW)}</span>
-        <span class="btns">${WEB ? '<a class="ghost" href="#setup">Set up Snag it on iPhone</a>' : ''}<button class="ghost" id="export">Back up recipes</button><label class="ghost" style="cursor:pointer">Restore backup<input id="import" type="file" accept="application/json,.json" hidden></label></span>
+        <span class="btns">${WEB ? '<a class="ghost" href="#setup">Set up Snag on your phone</a>' : ''}<button class="ghost" id="export">Back up recipes</button><label class="ghost" style="cursor:pointer">Restore backup<input id="import" type="file" accept="application/json,.json" hidden></label></span>
       </div>
     </div>`;
 

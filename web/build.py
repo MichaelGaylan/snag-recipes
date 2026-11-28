@@ -34,6 +34,11 @@ code = ("// Snag it — reads the recipe on this page and opens it in your Stick
         "})();\n"
         "// end of Snag it\n")
 open(OUT + '/snag-it.js', 'w').write(code)
+# Android: the same sifter, run on a page Snag fetched from a shared link instead of the page you're on.
+open(OUT + '/sifter-web.js', 'w').write(
+    "// Snag sifter for links shared to the phone app (built from ext/sifter.js).\n"
+    "window.__snagSiftDoc = function (document, location, selectionText) {\n"
+    "  var window = {};\n" + sifter + "\n  return window.__snagSift(selectionText);\n};\n")
 ver = [l for l in open(os.path.join(EXT, 'app.js')) if 'const BUILD' in l][0].split("'")[1]
 open(OUT + '/sw.js', 'w').write(open(os.path.join(HERE, 'sw.template.js')).read().replace('__BUILD__', ver))
 os.remove(OUT + '/build.py') if os.path.exists(OUT + '/build.py') else None
