@@ -258,9 +258,15 @@ try {
 
   var r = null;
   try { r = window.__snagSift(String(window.getSelection() || '')); } catch (e) { r = null; }
-  if (!r || !((r.ingredients || []).length || (r.steps || []).length)) { completion(SNAG_APP + '#nothing'); return; }
-  if (r.description && r.description.length > 600) r.description = r.description.slice(0, 600);
-  completion(SNAG_APP + '#add=' + encodeURIComponent(JSON.stringify(r)));
-} catch (e) { completion(SNAG_APP + '#nothing'); }
+  var go = SNAG_APP + '#nothing';
+  if (r && ((r.ingredients || []).length || (r.steps || []).length)) {
+    if (r.description && r.description.length > 300) r.description = r.description.slice(0, 300);
+    delete r.keywords;
+    go = SNAG_APP + '#add=' + encodeURIComponent(JSON.stringify(r));
+  }
+  // Open Snag in this same tab. A recipe makes a long address, too long for the Open URLs action.
+  window.location.href = go;
+  completion('Snagged');
+} catch (e) { window.location.href = SNAG_APP + '#nothing'; completion('Snagged'); }
 })();
 // end of Snag it

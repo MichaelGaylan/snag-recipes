@@ -27,32 +27,36 @@ const CODE = fs.readFileSync(process.argv[2], 'utf8');
   await page.screenshot({ path: OUT + '/web-empty.png' });
 
   // What the Shortcut does: run the code on the page, then open the address it returns.
-  async function shortcut(site) {
+  async function shortcutUnused(site) {
     const p2 = await ctx.newPage();
     await p2.goto('http://localhost:8765/' + site);
-    const url = await p2.evaluate((code) => new Promise(res => { window.completion = res; (0, eval)(code); }), CODE);
+    // The code opens Snag in the same tab itself (no Open URLs action).
+    const nav = p2.waitForURL(u => u.port === '8766', { timeout: 5000 }).then(() => p2.url());
+    const done = await p2.evaluate((code) => new Promise(res => { window.completion = res; (0, eval)(code); }), CODE);
+    if (done !== 'Snagged') throw new Error('completion got ' + done);
+    const url = await nav;
     await p2.close();
     return url;
   }
-  const u1 = await shortcut('jsonld.html');
-  console.log('shortcut url length', u1.length, u1.slice(0, 60));
-  await page.goto(u1); await page.waitForTimeout(700);
-  await page.screenshot({ path: OUT + '/web-snagged.png' });
-  console.log('celebration:', await page.locator('.sbox').innerText().catch(() => 'none'));
-  await page.waitForTimeout(4000);
-  console.log('hash after', new URL(page.url()).hash.slice(0, 20), '| title', await page.locator('.hero h1').innerText());
-  await page.screenshot({ path: OUT + '/web-recipe.png' });
-
-  for (const s of ['plain.html', 'sections.html', 'none.html']) {
-    const u = await shortcut(s); await page.goto(u); await page.waitForTimeout(600);
-    console.log(s, '->', u.includes('#nothing') ? 'nothing' : 'added', '|', (await page.locator('.sbox .big').innerText().catch(() => '')));
-    if (s === 'none.html') await page.screenshot({ path: OUT + '/web-nothing.png' });
-    await page.goto('http://localhost:8766/'); await page.waitForTimeout(300);
+  // Shortcut on a page: that same tab turns into Snag with the new sticker.
+  async function snagIn(site) {
+    const p2 = await ctx.newPage();
+    p2.on('pageerror', e => errors.push(e.message));
+    await p2.goto('http://localhost:8765/' + site);
+    const nav = p2.waitForURL(u => u.port === '8766', { timeout: 5000 });
+    const done = await p2.evaluate((code) => new Promise(res => { window.completion = res; (0, eval)(code); }), CODE);
+    await nav; await p2.waitForTimeout(800);
+    const big = await p2.locator('.sbox .big').innerText().catch(() => '(none)');
+    return { p2, done, big, len: p2.url().length };
   }
-  // Re-snag: no duplicate.
-  await page.goto(await shortcut('jsonld.html')); await page.waitForTimeout(500);
-  console.log('re-snag says', await page.locator('.sbox .big').innerText());
-  await page.goto('http://localhost:8766/'); await page.waitForTimeout(400);
+  let t = await snagIn('jsonld.html');
+  console.log('completion:', t.done, '| url length', t.len, '| says', t.big);
+  await t.p2.screenshot({ path: OUT + '/web-snagged.png' });
+  await t.p2.waitForTimeout(4000);
+  console.log('hash after', new URL(t.p2.url()).hash.slice(0, 20), '| title', await t.p2.locator('.hero h1').innerText());
+  await t.p2.close();
+  for (const s of ['plain.html', 'sections.html', 'none.html', 'jsonld.html']) { t = await snagIn(s); console.log(s, '->', t.big); await t.p2.close(); }
+  await page.goto('http://localhost:8766/'); await page.reload(); await page.waitForTimeout(400);
   console.log('stickers', await page.locator('.sticker').count());
   await page.screenshot({ path: OUT + '/web-library.png', fullPage: true });
 
