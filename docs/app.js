@@ -1,14 +1,24 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.5.0';
-  const BUILD = '2026.11.28-1';
-  const WHATS_NEW = 'Snag on Android: install the app, then Share › Snag from Chrome.';
+  const VERSION = '0.6.0';
+  const BUILD = '2026.12.07-1';
+  const WHATS_NEW = 'Pick a tab and your dishes slide down. Tap a dish to open it full width.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;
   const U = window.SnagUnits;
   const app = document.getElementById('app');
   const dialog = document.getElementById('dialog');
+  // The recipe opens in a popup over the Sticker Book, as wide as the screen.
+  const pop = document.createElement('div');
+  pop.id = 'pop'; pop.className = 'pop'; pop.hidden = true;
+  pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true');
+  pop.innerHTML = '<div class="popcard" id="popcard"></div>';
+  document.body.appendChild(pop);
+  const card = pop.querySelector('#popcard');
+  pop.addEventListener('click', (e) => { if (e.target === pop) closePop(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden && dialog.hidden) closePop(); });
+  function closePop() { if (route()) location.hash = ''; }
 
   let recipes = [];
   let dropbox = null, syncState = null, syncing = false, selfWrite = 0, lastRecipe = null, syncTimer;
@@ -17,7 +27,8 @@
   const T = window.SnagTags;
   const MY = 'My tags';
   let active = [];            // tags the Sticker Book is filtered by
-  let openGroup = 'Cuisine';  // which group's chips show in the Sticker Book
+  let openGroup = null;       // which tab is open; no dishes show until one is picked
+  let dropIn = false;         // play the slide-down once, right after a tab is picked
   let customTags = [];
   const openDetails = new Set();
   // Built-in groups plus the cook's own tags (anything on a recipe that isn't built in).
@@ -150,16 +161,7 @@
         ${[['new', 'Newest'], ['az', 'A to Z'], ['cooked', 'Most cooked'], ['shiny', 'Shiny']].map(([k, l]) => `<button class="chip" data-sort="${k}" aria-pressed="${sort === k}">${l}</button>`).join('')}
       </div>
       ${filterPanel()}
-      <section class="book" aria-label="Your recipes">
-        ${list.length ? list.map(r => {
-          const mins = totalMinutes(r);
-          return `<button class="sticker" data-id="${esc(r.id)}">
-            ${disc(r, '', (hash(r.id) % 15) - 7)}
-            <span class="name">${esc(r.title)}</span>
-            <span class="meta">${esc([mins ? U.fmtMinutes(mins) : '', r.cooked ? `cooked ${r.cooked}×` : ''].filter(Boolean).join(' · ') || r.site || '')}</span>
-          </button>`;
-        }).join('') : emptyState(q)}
-      </section>
+      ${bookHtml(list, q)}
       ${syncBox()}
       <div class="foot">
         <span>Version ${VERSION} · build ${BUILD} · What's new: ${esc(WHATS_NEW)}</span>
@@ -170,19 +172,59 @@
     const qi = document.getElementById('q');
     qi.addEventListener('input', () => { query = qi.value; const pos = qi.selectionStart; renderLibrary(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); });
     app.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { sort = b.dataset.sort; renderLibrary(); });
-    app.querySelectorAll('[data-group]').forEach(b => b.onclick = () => { openGroup = b.dataset.group; renderLibrary(); });
-    app.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { const t = b.dataset.tag; active = active.includes(t) ? active.filter(x => x !== t) : [...active, t]; renderLibrary(); });
+    app.querySelectorAll('[data-group]').forEach(b => b.onclick = () => {
+      const g = b.dataset.group;
+      openGroup = openGroup === g ? null : g; // tap the open tab again to fold it away
+      active = [];
+      dropIn = !!openGroup; renderLibrary();
+    });
+    app.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { const t = b.dataset.tag; active = active.includes(t) ? active.filter(x => x !== t) : [...active, t]; dropIn = true; renderLibrary(); });
     app.querySelectorAll('[data-untag]').forEach(b => b.onclick = () => { active = active.filter(x => x !== b.dataset.untag); renderLibrary(); });
     const clr = document.getElementById('clear-filters'); if (clr) clr.onclick = () => { active = []; renderLibrary(); };
     app.querySelectorAll('[data-deltag]').forEach(b => b.onclick = () => deleteTag(b.dataset.deltag));
     const nt = document.getElementById('newtag-form'); if (nt) nt.onsubmit = (e) => { e.preventDefault(); addCustomTag(document.getElementById('newtag').value); };
     app.querySelectorAll('.sticker').forEach(b => b.onclick = () => { location.hash = 'r=' + encodeURIComponent(b.dataset.id); });
+    dropIn = false;
     document.getElementById('export').onclick = exportBackup;
     const c = document.getElementById('db-connect'); if (c) c.onclick = connectDropbox;
     const sn = document.getElementById('db-sync'); if (sn) sn.onclick = () => runSync();
     const dc = document.getElementById('db-off'); if (dc) dc.onclick = () => confirmBox('Disconnect Dropbox?', `Your recipes stay on ${HERE} and in Dropbox. They just stop syncing until you connect again.`, 'Disconnect', async () => { await window.SnagSync.disconnect(); });
     document.getElementById('import').onchange = importBackup;
     wireImageFallbacks(app);
+  }
+
+  function stickerHtml(r, i) {
+    const mins = totalMinutes(r);
+    return `<button class="sticker" data-id="${esc(r.id)}" style="--i:${Math.min(i, 24)}">
+      ${disc(r, '', (hash(r.id) % 15) - 7)}
+      <span class="name">${esc(r.title)}</span>
+      <span class="meta">${esc([mins ? U.fmtMinutes(mins) : '', r.cooked ? `cooked ${r.cooked}×` : ''].filter(Boolean).join(' · ') || r.site || '')}</span>
+    </button>`;
+  }
+
+  // No "All" view: dishes show only for the open tab, on one shelf per tag.
+  function bookHtml(list, q) {
+    const cls = 'book' + (dropIn ? ' drop' : '');
+    if (!recipes.length) return `<section class="${cls}" aria-label="Your recipes"><div class="row">${emptyState('')}</div></section>`;
+    if (q) {
+      return `<section class="${cls}" aria-label="Search results"><div class="row">${list.length ? list.map(stickerHtml).join('') : emptyState(q)}</div></section>`;
+    }
+    if (!openGroup) {
+      return `<section class="book pick" aria-label="Your recipes"><img src="img/hand.png" alt=""><div><h2>Pick a tab</h2>
+        <p>Tap <b>Cuisine</b>, <b>Meal</b> or any tab above and your dishes slide down here.</p></div></section>`;
+    }
+    const [, tags] = groups().find(([g]) => g === openGroup) || [null, []];
+    const picked = active.filter(t => tags.includes(t));
+    const shelves = tags.filter(t => !picked.length || picked.includes(t))
+      .map(t => [t, list.filter(r => (r.tags || []).includes(t))]).filter(([, l]) => l.length);
+    const loose = list.filter(r => !tags.some(t => (r.tags || []).includes(t)));
+    if (!picked.length && loose.length) shelves.push(['Not sorted yet', loose]);
+    if (!shelves.length) return `<section class="${cls}" aria-label="${esc(openGroup)}"><div class="row">${emptyState('')}</div></section>`;
+    let i = 0;
+    return `<section class="${cls}" aria-label="${esc(openGroup)}">
+      ${shelves.map(([t, l]) => `<div class="shelf"><h2 style="--i:${Math.min(i, 24)}">${esc(t)} <span class="n">${l.length}</span></h2>
+        <div class="row">${l.map(r => stickerHtml(r, i++)).join('')}</div></div>`).join('')}
+    </section>`;
   }
 
   function ago(iso) {
@@ -218,8 +260,12 @@
   }
 
   function filterPanel() {
-    const [, tags] = groups().find(([g]) => g === openGroup) || groups()[0];
+    const [, tags] = groups().find(([g]) => g === openGroup) || [null, null];
     const isMy = openGroup === MY;
+    const tabs = `<div class="tabs" role="tablist" aria-label="Sort by">
+        ${groups().map(([g]) => `<button role="tab" class="tab" data-group="${esc(g)}" aria-selected="${g === openGroup}">${esc(g)}</button>`).join('')}
+      </div>`;
+    if (!tags) return `<div class="filters closed">${tabs}</div>`;
     return `<div class="filters">
       <div class="tabs" role="tablist" aria-label="Sort by">
         ${groups().map(([g]) => `<button role="tab" class="tab" data-group="${esc(g)}" aria-selected="${g === openGroup}">${esc(g)}</button>`).join('')}
@@ -229,7 +275,7 @@
         ${isMy ? `<form id="newtag-form" class="newtag"><label class="sr" for="newtag">New tag</label><input id="newtag" maxlength="30" placeholder="Make your own tag"><button class="db-btn" type="submit">Add</button></form>` : ''}
         ${isMy && !tags.length ? '<span class="hint">Your own groups show up here.</span>' : ''}
       </div>
-      ${active.length ? `<div class="activebar"><span class="glabel">Showing</span>${active.map(t => `<button class="chip tag on" data-untag="${esc(t)}" aria-label="Remove filter ${esc(t)}">${esc(t)} ×</button>`).join('')}<button class="linkbtn" id="clear-filters">Show all</button></div>` : ''}
+      ${active.length ? `<div class="activebar"><span class="glabel">Showing</span>${active.map(t => `<button class="chip tag on" data-untag="${esc(t)}" aria-label="Remove filter ${esc(t)}">${esc(t)} ×</button>`).join('')}<button class="linkbtn" id="clear-filters">Clear</button></div>` : ''}
     </div>`;
   }
 
@@ -263,7 +309,7 @@
 
   function emptyState(q) {
     if (q) return `<div class="empty"><div><h2>No match for “${esc(q)}”</h2><p>Try an ingredient, like “lemon”.</p></div></div>`;
-    if (active.length) return `<div class="empty"><div><h2>Nothing in ${esc(active.join(' + '))} yet</h2><p>Open a recipe and tap a group under “Sort into” to file it here.</p></div></div>`;
+    if (active.length || openGroup) return `<div class="empty"><div><h2>Nothing in ${esc(active.join(' + ') || openGroup)} yet</h2><p>Open a recipe and tap a group under “Sort into” to file it here.</p></div></div>`;
     return `<div class="empty"><img src="img/hand.png" alt=""><div><h2>Nothing snagged yet</h2>
       <p>${WEB ? 'Open a recipe in Safari, tap the <b>Share</b> button, then tap <b>Snag it</b>. The hand grabs the recipe and it lands here as a sticker.' : 'Open any recipe page, right-click, then choose <b>Add to › Import Recipe App · Snag it!</b> The hand grabs the recipe and it lands here as a sticker.'}</p></div></div>`;
   }
@@ -272,6 +318,7 @@
 
   // ---------- Recipe ----------
   function renderRecipe(id) {
+    const app = card;
     const r = recipes.find(x => x.id === id);
     if (!r) { location.hash = ''; return; }
     document.title = r.title + ' · Import Recipe App';
@@ -298,9 +345,10 @@
       return `<li><label><input type="checkbox" data-ing="${i}" ${on ? 'checked' : ''}><span class="${on ? 'done' : ''}">${out.amount ? `<span class="amt">${esc(out.amount)}</span> ` : ''}${esc(out.text)}</span></label></li>`;
     }).join('');
 
-    app.innerHTML = `<header class="rhead"><div class="wrapper">
+    const scroll = lastRecipe === id ? card.scrollTop : 0;
+    card.innerHTML = `<header class="rhead"><div class="wrapper">
         <div class="bar">
-          <button class="round" id="back" aria-label="Back to Sticker Book"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3 L5 9 L11 15" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="round" id="back" aria-label="Close recipe"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4 L14 14 M14 4 L4 14" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg></button>
           ${src ? `<a class="source" href="${esc(src)}" target="_blank" rel="noopener">from ${esc(r.site || new URL(src).hostname)}</a>` : ''}
         </div>
         <div class="hero" data-id="${esc(r.id)}">${disc(r)}
@@ -327,6 +375,10 @@
           </div>
           ${factor !== 1 ? '<button class="ghost" id="reset">Original amount</button>' : ''}
         </div>
+        <div class="cols">
+          <div><h2>Ingredients</h2><ul class="ings">${ingHtml || '<li>No ingredients found on the page.</li>'}</ul></div>
+          <div><h2>Steps</h2><ol class="steps">${stepHtml || '<li>No steps found on the page.</li>'}</ol></div>
+        </div>
         <div class="sortinto">
           <div class="sorthead"><span class="glabel">Sort into</span>
             ${(r.tags || []).length ? (r.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join('') : '<span class="hint">Tap a group below to file this recipe.</span>'}</div>
@@ -337,10 +389,6 @@
               ${g === MY ? `<form class="newtag" id="rtag-form"><label class="sr" for="rtag">New tag</label><input id="rtag" maxlength="30" placeholder="Make your own"><button class="db-btn" type="submit">Add</button></form>` : ''}</div></details>`;
           }).join('')}
         </div>
-        <div class="cols">
-          <div><h2>Ingredients</h2><ul class="ings">${ingHtml || '<li>No ingredients found on the page.</li>'}</ul></div>
-          <div><h2>Steps</h2><ol class="steps">${stepHtml || '<li>No steps found on the page.</li>'}</ol></div>
-        </div>
         <div class="actions">
           <button class="cta" id="cooked">I cooked it!</button>
           <button class="ghost" id="clear">Clear ticks</button>
@@ -349,7 +397,8 @@
         <p class="note">${r.method === 'page-text' ? 'This page had no recipe data, so Snag read the page text. Check the list looks right.' : r.method === 'selection' ? 'Snagged from the text you selected.' : 'Snagged from the recipe data on the page.'} Grams are converted from cups using typical weights.</p>
       </div></section>`;
 
-    document.getElementById('back').onclick = () => { location.hash = ''; };
+    document.getElementById('back').onclick = closePop;
+    pop.setAttribute('aria-label', r.title);
     const step = (dir) => {
       const steps = base ? null : [0.25, 0.5, 1, 1.5, 2, 3, 4];
       let f = factor;
@@ -398,7 +447,8 @@
       recipes = recipes.filter(x => x.id !== id); location.hash = ''; await save();
     });
     wireImageFallbacks(app);
-    if (lastRecipe !== id) window.scrollTo(0, 0);
+    if (pop.hidden) { pop.hidden = false; document.body.classList.add('popped'); requestAnimationFrame(() => pop.classList.add('in')); document.getElementById('back').focus({ preventScroll: true }); }
+    card.scrollTop = scroll;
     lastRecipe = id;
   }
 
@@ -449,11 +499,20 @@
   }
 
   function render() {
+    if (WEB && /^#(setup|paste)$/.test(location.hash)) hidePop();
     if (WEB && location.hash === '#setup') { lastRecipe = null; return WEB.renderSetup(app, toast); }
     if (WEB && location.hash === '#paste') { lastRecipe = null; return WEB.renderPaste(app, toast); }
     const id = route();
-    if (!id) lastRecipe = null;
-    id ? renderRecipe(id) : renderLibrary();
+    if (!id) { lastRecipe = null; hidePop(); return renderLibrary(); }
+    if (!app.querySelector('.book')) renderLibrary(); // the Sticker Book stays underneath
+    renderRecipe(id);
+  }
+
+  function hidePop() {
+    if (pop.hidden) return;
+    pop.hidden = true; pop.classList.remove('in'); card.innerHTML = '';
+    document.body.classList.remove('popped');
+    document.title = 'Sticker Book · Import Recipe App';
   }
 
   // The phone version first finishes a Dropbox sign-in or a new snag carried in the address.
