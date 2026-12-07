@@ -1,4 +1,4 @@
-IMPORT RECIPE APP (Snag) — version 0.6.0, build 2026.12.07-1
+IMPORT RECIPE APP (Snag) — version 0.6.1, build 2026.12.07-2
 
 Install on a laptop (Chrome or Edge, Windows or Mac). One time, about a minute.
 
@@ -24,9 +24,10 @@ Sort your recipes
   Occasion, Method, and My tags (type your own and click Add).
 - Groups fill in by themselves when the recipe page says so (for example
   "Mexican", "Dessert", "Under 30 min", "Air fryer"). Check and adjust them.
-- The Sticker Book starts empty: click a tab (Cuisine, Meal, ...) and that tab's
-  dishes slide down, on one shelf per tag. Click the same tab again to fold it.
-  Tap tags to narrow it down; "Clear" goes back to every shelf in the tab.
+- The Sticker Book shows no dishes until you pick one. Pick a group (Cuisine,
+  Meal, ...), then click a tag tab such as Italian or Dinner: its dishes slide
+  down from under the tabs. Click the same tag again to put them away.
+  Searching looks through every dish.
 - Click a dish to open the whole recipe in a popup as wide as the screen.
   Close it with the X at top left, the Esc key, or by clicking outside it.
 

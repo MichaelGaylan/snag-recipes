@@ -1,8 +1,8 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.6.0';
-  const BUILD = '2026.12.07-1';
-  const WHATS_NEW = 'Pick a tab and your dishes slide down. Tap a dish to open it full width.';
+  const VERSION = '0.6.1';
+  const BUILD = '2026.12.07-2';
+  const WHATS_NEW = 'Tap a tab and its dishes slide down. Tap a dish to open it full width.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;
@@ -27,8 +27,8 @@
   const T = window.SnagTags;
   const MY = 'My tags';
   let active = [];            // tags the Sticker Book is filtered by
-  let openGroup = null;       // which tab is open; no dishes show until one is picked
-  let dropIn = false;         // play the slide-down once, right after a tab is picked
+  let openGroup = 'Cuisine';  // which group's tag tabs show
+  let dropIn = false;         // play the slide-down once, right after a tag tab is picked
   let customTags = [];
   const openDetails = new Set();
   // Built-in groups plus the cook's own tags (anything on a recipe that isn't built in).
@@ -146,7 +146,7 @@
     if (sort === 'az') list = list.slice().sort((a, b) => a.title.localeCompare(b.title));
     if (sort === 'cooked') list = list.slice().sort((a, b) => (b.cooked || 0) - (a.cooked || 0));
     if (sort === 'shiny') list = list.filter(r => (r.cooked || 0) >= SHINY_AT);
-    for (const t of active) list = list.filter(r => (r.tags || []).includes(t));
+    if (!q) for (const t of active) list = list.filter(r => (r.tags || []).includes(t)); // search looks through every dish
     const shinyCount = recipes.filter(r => (r.cooked || 0) >= SHINY_AT).length;
     const weekCount = recipes.filter(r => Date.now() - new Date(r.addedAt).getTime() < 7 * 864e5).length;
 
@@ -173,12 +173,11 @@
     qi.addEventListener('input', () => { query = qi.value; const pos = qi.selectionStart; renderLibrary(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); });
     app.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { sort = b.dataset.sort; renderLibrary(); });
     app.querySelectorAll('[data-group]').forEach(b => b.onclick = () => {
-      const g = b.dataset.group;
-      openGroup = openGroup === g ? null : g; // tap the open tab again to fold it away
+      openGroup = b.dataset.group;
       active = [];
-      dropIn = !!openGroup; renderLibrary();
+      renderLibrary();
     });
-    app.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { const t = b.dataset.tag; active = active.includes(t) ? active.filter(x => x !== t) : [...active, t]; dropIn = true; renderLibrary(); });
+    app.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { const t = b.dataset.tag; active = active[0] === t ? [] : [t]; dropIn = !!active.length; renderLibrary(); });
     app.querySelectorAll('[data-untag]').forEach(b => b.onclick = () => { active = active.filter(x => x !== b.dataset.untag); renderLibrary(); });
     const clr = document.getElementById('clear-filters'); if (clr) clr.onclick = () => { active = []; renderLibrary(); };
     app.querySelectorAll('[data-deltag]').forEach(b => b.onclick = () => deleteTag(b.dataset.deltag));
@@ -202,29 +201,14 @@
     </button>`;
   }
 
-  // No "All" view: dishes show only for the open tab, on one shelf per tag.
+  // No "All" view: dishes show only for the tag tab that's picked, sliding down from under the tabs.
   function bookHtml(list, q) {
     const cls = 'book' + (dropIn ? ' drop' : '');
-    if (!recipes.length) return `<section class="${cls}" aria-label="Your recipes"><div class="row">${emptyState('')}</div></section>`;
-    if (q) {
-      return `<section class="${cls}" aria-label="Search results"><div class="row">${list.length ? list.map(stickerHtml).join('') : emptyState(q)}</div></section>`;
-    }
-    if (!openGroup) {
-      return `<section class="book pick" aria-label="Your recipes"><img src="img/hand.png" alt=""><div><h2>Pick a tab</h2>
-        <p>Tap <b>Cuisine</b>, <b>Meal</b> or any tab above and your dishes slide down here.</p></div></section>`;
-    }
-    const [, tags] = groups().find(([g]) => g === openGroup) || [null, []];
-    const picked = active.filter(t => tags.includes(t));
-    const shelves = tags.filter(t => !picked.length || picked.includes(t))
-      .map(t => [t, list.filter(r => (r.tags || []).includes(t))]).filter(([, l]) => l.length);
-    const loose = list.filter(r => !tags.some(t => (r.tags || []).includes(t)));
-    if (!picked.length && loose.length) shelves.push(['Not sorted yet', loose]);
-    if (!shelves.length) return `<section class="${cls}" aria-label="${esc(openGroup)}"><div class="row">${emptyState('')}</div></section>`;
-    let i = 0;
-    return `<section class="${cls}" aria-label="${esc(openGroup)}">
-      ${shelves.map(([t, l]) => `<div class="shelf"><h2 style="--i:${Math.min(i, 24)}">${esc(t)} <span class="n">${l.length}</span></h2>
-        <div class="row">${l.map(r => stickerHtml(r, i++)).join('')}</div></div>`).join('')}
-    </section>`;
+    if (!recipes.length) return `<section class="book" aria-label="Your recipes"><div class="row">${emptyState('')}</div></section>`;
+    if (q) return `<div class="drawer"><section class="${cls}" aria-label="Search results"><div class="row">${list.length ? list.map(stickerHtml).join('') : emptyState(q)}</div></section></div>`;
+    if (!active.length) return '';
+    return `<div class="drawer"><section class="${cls}" aria-label="${esc(active[0])}">
+      <div class="row">${list.length ? list.map(stickerHtml).join('') : emptyState('')}</div></section></div>`;
   }
 
   function ago(iso) {
@@ -267,15 +251,13 @@
       </div>`;
     if (!tags) return `<div class="filters closed">${tabs}</div>`;
     return `<div class="filters">
-      <div class="tabs" role="tablist" aria-label="Sort by">
-        ${groups().map(([g]) => `<button role="tab" class="tab" data-group="${esc(g)}" aria-selected="${g === openGroup}">${esc(g)}</button>`).join('')}
-      </div>
+      ${tabs}
       <div class="chips" role="group" aria-label="${esc(openGroup)}">
         ${tags.map(t => `<span class="tagwrap"><button class="chip tag" data-tag="${esc(t)}" aria-pressed="${active.includes(t)}">${esc(t)} <span class="n">${countOf(t)}</span></button>${isMy ? `<button class="x" data-deltag="${esc(t)}" aria-label="Delete tag ${esc(t)}">×</button>` : ''}</span>`).join('')}
         ${isMy ? `<form id="newtag-form" class="newtag"><label class="sr" for="newtag">New tag</label><input id="newtag" maxlength="30" placeholder="Make your own tag"><button class="db-btn" type="submit">Add</button></form>` : ''}
         ${isMy && !tags.length ? '<span class="hint">Your own groups show up here.</span>' : ''}
       </div>
-      ${active.length ? `<div class="activebar"><span class="glabel">Showing</span>${active.map(t => `<button class="chip tag on" data-untag="${esc(t)}" aria-label="Remove filter ${esc(t)}">${esc(t)} ×</button>`).join('')}<button class="linkbtn" id="clear-filters">Clear</button></div>` : ''}
+      ${tags.length && !active.length && !query.trim() ? '<p class="hint pickhint">Tap one and its dishes slide down. Tap it again to put them away.</p>' : ''}
     </div>`;
   }
 
@@ -309,7 +291,7 @@
 
   function emptyState(q) {
     if (q) return `<div class="empty"><div><h2>No match for “${esc(q)}”</h2><p>Try an ingredient, like “lemon”.</p></div></div>`;
-    if (active.length || openGroup) return `<div class="empty"><div><h2>Nothing in ${esc(active.join(' + ') || openGroup)} yet</h2><p>Open a recipe and tap a group under “Sort into” to file it here.</p></div></div>`;
+    if (active.length) return `<div class="empty"><div><h2>Nothing in ${esc(active.join(' + '))} yet</h2><p>Open a recipe and tap a group under “Sort into” to file it here.</p></div></div>`;
     return `<div class="empty"><img src="img/hand.png" alt=""><div><h2>Nothing snagged yet</h2>
       <p>${WEB ? 'Open a recipe in Safari, tap the <b>Share</b> button, then tap <b>Snag it</b>. The hand grabs the recipe and it lands here as a sticker.' : 'Open any recipe page, right-click, then choose <b>Add to › Import Recipe App · Snag it!</b> The hand grabs the recipe and it lands here as a sticker.'}</p></div></div>`;
   }
