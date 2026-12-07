@@ -1,4 +1,4 @@
-IMPORT RECIPE APP (Snag) — version 0.6.1, build 2026.12.07-2
+IMPORT RECIPE APP (Snag) — version 0.7.0, build 2026.12.07-4
 
 Install on a laptop (Chrome or Edge, Windows or Mac). One time, about a minute.
 
@@ -30,6 +30,8 @@ Sort your recipes
   Searching looks through every dish.
 - Click a dish to open the whole recipe in a popup as wide as the screen.
   Close it with the X at top left, the Esc key, or by clicking outside it.
+- In the popup, click the round food photo to see it as wide as the screen.
+  Click it again to put it away.
 
 Dropbox
 - In the Sticker Book, click "Connect Dropbox" and sign in. Recipes are saved in

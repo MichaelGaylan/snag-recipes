@@ -1,0 +1,90 @@
+// Snag's user guide, sent to the support desk once per version so its assistant can answer from it.
+// Keep it in step with the app: any change to a screen or button updates this text.
+window.SNAG_GUIDE = `# Snag user guide
+
+Snag (also called Import Recipe App) keeps recipes from websites. It "snags" the recipe from a page,
+leaves the ads and the life story behind, and keeps the ingredients and steps in your Sticker Book.
+
+## Getting Snag
+
+- **Laptop (Chrome or Edge):** Snag is a browser extension. It is installed from a folder: open
+  chrome://extensions (or edge://extensions), turn on Developer mode at the top right, click
+  "Load unpacked" and pick the snag-extension folder (the one with manifest.json in it, not the
+  fonts or img folder inside it). To find it later, click the puzzle-piece icon to the right of the
+  address bar and pin Snag. To update, copy the new files over the old folder and click the round
+  reload arrow on Snag's card in chrome://extensions.
+- **iPhone and iPad:** open https://michaelgaylan.github.io/snag-recipes/ in Safari, tap Share, then
+  "Add to Home Screen". Then add the "Snag It" shortcut from the Set up Snag page (#setup), which
+  has a "Get Snag It" button.
+- **Android:** open the same address in Chrome, then tap "Install Snag" on the Set up Snag page (or
+  Chrome's ⋮ menu › Add to Home screen › Install).
+
+## Snagging a recipe
+
+- **Laptop:** on a recipe page, right-click anywhere and choose Add to › Import Recipe App ·
+  Snag it! The cartoon hand grabs the recipe and it lands in your Sticker Book. If a page has no
+  recipe data, select the recipe text first, then right-click the selection and Snag it.
+- **iPhone:** in Safari, tap Share › Snag It. The shortcut reads the page, copies the recipe and
+  opens Snag; tap Add. If iPhone says "scripting actions are disabled", go to Settings › Apps ›
+  Shortcuts › Advanced and turn on Allow Running Scripts.
+- **Android:** in Chrome, tap ⋮ › Share › Snag. Snag reads the link with a reader service.
+  Some sites refuse the reader (Allrecipes, Serious Eats, Simply Recipes, EatingWell, and sites with
+  a robot check). Snag then says "<site> said no": select all the recipe text on the page, then
+  Share › Snag to snag the text instead.
+- Snag looks for the recipe data that most recipe sites include. Without it, Snag reads the page
+  text; check the ingredients and steps look right. The recipe view says which way it was snagged.
+
+## The Sticker Book
+
+- Every snagged recipe is a round sticker. Search finds recipes by name, site or ingredient.
+- Sort chips: Newest, A to Z, Most cooked, Shiny.
+- Group tabs (Cuisine, Meal, Main ingredient, Diet, Time, Occasion, Method, My tags) sit in three
+  equal columns. Tap a group, then a tag tab such as Italian or Dinner: its dishes slide down from
+  under the tabs. There is no "All" view; search shows every dish.
+- Tap a dish to open the recipe in a full-width popup. Tap the X or outside it to close.
+
+## A recipe
+
+- Tap the round food photo to see it full width; tap again to close it.
+- Tick ingredients as you go. Change servings with − and +; "Original amount" resets it.
+- Cups / Grams switches units. Grams are converted from cups using typical weights.
+- "Sort into": file the recipe under tags; Snag guesses Meal and other tags on its own.
+  Under My tags, type a name and tap Add to make your own tag.
+- "I cooked it!" counts cooks. After 5 cooks the sticker turns shiny with a blue star.
+- "Clear ticks" clears the ticks. "Delete sticker" removes the recipe (it asks first).
+- "from <site>" opens the original page.
+
+## Keeping recipes safe
+
+- Dropbox sync: tap Connect Dropbox in the Sticker Book and sign in once. Each recipe is saved as one
+  file in Apps/<Snag's app folder> in Dropbox, and every device signed in to the same Dropbox gets
+  the same recipes. Snag syncs when it opens, after edits and after each snag.
+- Back up recipes saves a .json file; Restore backup adds the recipes from one (it never deletes).
+
+## Updates
+
+- The phone app updates itself: close it fully and open it again to pick up a new version.
+- The laptop extension updates when you copy the new folder over the old one and reload it.
+- The version and build are at the bottom of the Sticker Book.
+
+## Report a problem
+
+- At the bottom of the Sticker Book, tap Report a problem. In a recipe, tap "Problem with this
+  recipe?" to send that recipe's web address too. Type what happened, optionally add a screenshot,
+  your name and your email (replies are emailed to you too), and tap Send.
+- You get a ticket number like SUP-0012. My tickets shows your tickets, their replies, and lets you
+  reply, close a ticket when it is fixed, or reopen it.
+- My tickets belong to this device and browser. Clearing the browser's data starts a fresh list;
+  replies still arrive by email if you gave one.
+
+## Common problems
+
+- "Nothing to snag": the page has no recipe Snag can find. Select the ingredients and steps first,
+  then right-click the selection (laptop) or Share it to Snag (phone).
+- Steps or ingredients missing or mixed up: the site's recipe data was incomplete. Report it with
+  "Problem with this recipe?" so the sifter can be improved.
+- Photo missing: some sites block their photos from other apps; Snag shows a food icon instead.
+- "Dropbox sign-in expired. Connect again.": tap Connect Dropbox again.
+- Snag costs nothing and has no purchases or accounts. Questions about money or anything else
+  Snag doesn't do go to a person.
+`;
