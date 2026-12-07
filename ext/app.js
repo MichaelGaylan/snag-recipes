@@ -1,8 +1,8 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.6.1';
-  const BUILD = '2026.12.07-2';
-  const WHATS_NEW = 'Tap a tab and its dishes slide down. Tap a dish to open it full width.';
+  const VERSION = '0.6.2';
+  const BUILD = '2026.12.07-3';
+  const WHATS_NEW = 'Tap a tab and its dishes slide down. Tap a dish to open it, and tap its photo to see it full width.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;
@@ -17,7 +17,21 @@
   document.body.appendChild(pop);
   const card = pop.querySelector('#popcard');
   pop.addEventListener('click', (e) => { if (e.target === pop) closePop(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden && dialog.hidden) closePop(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const z = document.querySelector('.zoom');
+    if (z) return z.click();
+    if (!pop.hidden && dialog.hidden) closePop();
+  });
+  // Tap the round food photo: it grows to the full width of the screen. Tap again and it goes away.
+  function zoomPhoto(img) {
+    const z = document.createElement('div');
+    z.className = 'zoom'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', 'Photo, tap to close');
+    z.innerHTML = `<img alt="" src="${esc(img.currentSrc || img.src)}" referrerpolicy="no-referrer">`;
+    document.body.appendChild(z);
+    requestAnimationFrame(() => z.classList.add('in'));
+    z.onclick = () => { z.classList.remove('in'); setTimeout(() => z.remove(), 250); };
+  }
   function closePop() { if (route()) location.hash = ''; }
 
   let recipes = [];
@@ -429,6 +443,13 @@
       recipes = recipes.filter(x => x.id !== id); location.hash = ''; await save();
     });
     wireImageFallbacks(app);
+    const photo = card.querySelector('.hero img.photo');
+    if (photo) {
+      const d = photo.closest('.disc');
+      d.classList.add('zoomable'); d.setAttribute('role', 'button'); d.tabIndex = 0; d.setAttribute('aria-label', 'Show the photo full width');
+      d.onclick = () => { const im = d.querySelector('img.photo'); if (im) zoomPhoto(im); };
+      d.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); d.onclick(); } };
+    }
     if (pop.hidden) { pop.hidden = false; document.body.classList.add('popped'); requestAnimationFrame(() => pop.classList.add('in')); document.getElementById('back').focus({ preventScroll: true }); }
     card.scrollTop = scroll;
     lastRecipe = id;

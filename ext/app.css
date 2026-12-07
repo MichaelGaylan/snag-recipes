@@ -156,4 +156,10 @@ button { cursor: pointer; }
 .popcard .wrapper { max-width: 1400px; }
 body.popped { overflow: hidden; }
 @media (max-width: 600px) { .pop { padding: 0; } .popcard { border-radius: 0; } }
-@media (prefers-reduced-motion: reduce) { .disc { transition: none; } .book.drop, .book.drop .sticker { animation: none; } .popcard { transition: none; transform: none; } }
+/* Photo full width: tap the round photo in a recipe, tap again to close */
+.hero .disc.zoomable { cursor: zoom-in; }
+.zoom { position: fixed; inset: 0; z-index: 12; background: rgba(29, 23, 54, .92); display: flex; align-items: center; justify-content: center; cursor: zoom-out; opacity: 0; transition: opacity .25s; }
+.zoom.in { opacity: 1; }
+.zoom img { width: 100vw; max-height: 100vh; object-fit: contain; transform: scale(.35); border-radius: 50%; transition: transform .35s cubic-bezier(.2, .9, .3, 1.1), border-radius .35s; }
+.zoom.in img { transform: none; border-radius: 0; }
+@media (prefers-reduced-motion: reduce) { .disc { transition: none; } .zoom, .zoom img { transition: none; } .book.drop, .book.drop .sticker { animation: none; } .popcard { transition: none; transform: none; } }
