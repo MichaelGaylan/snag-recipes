@@ -4,7 +4,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); EXT = os.path.join(HERE, '..', 'ext'); SRC = os.path.join(HERE, 'src'); OUT = os.path.join(HERE, 'dist')
 APP_URL = sys.argv[1] if len(sys.argv) > 1 else 'https://michaelgaylan.github.io/snag-recipes/'
 shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT + '/img')
-for f in ['app.js', 'app.css', 'units.js', 'sync.js', 'tags.js', 'store.js']: shutil.copy(os.path.join(EXT, f), OUT)
+for f in ['app.js', 'app.css', 'units.js', 'sync.js', 'tags.js', 'store.js', 'guide.js', 'support.js']: shutil.copy(os.path.join(EXT, f), OUT)
 shutil.copytree(os.path.join(EXT, 'fonts'), OUT + '/fonts')
 for f in ['hand.png', 'icon16.png', 'icon32.png']: shutil.copy(os.path.join(EXT, 'img', f), OUT + '/img')
 for f in os.listdir(SRC): shutil.copy(os.path.join(SRC, f), OUT)

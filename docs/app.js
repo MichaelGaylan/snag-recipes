@@ -1,8 +1,8 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.6.2';
-  const BUILD = '2026.12.07-3';
-  const WHATS_NEW = 'Tap a tab and its dishes slide down. Tap a dish to open it, and tap its photo to see it full width.';
+  const VERSION = '0.7.0';
+  const BUILD = '2026.12.07-4';
+  const WHATS_NEW = 'Something not working? Tap Report a problem at the bottom, and see the answers in My tickets.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;
@@ -108,7 +108,8 @@
   // A new snag can arrive while the phone app is already open.
   window.addEventListener('hashchange', () => (WEB && /^#(add=|nothing)/.test(location.hash) ? start() : render()));
 
-  const onLibrary = () => !route() && !/^#(setup|paste)$/.test(location.hash);
+  const HELP = window.SnagSupport;
+  const onLibrary = () => !route() && !/^#(setup|paste)$/.test(location.hash) && !HELP.isRoute(location.hash);
   function route() {
     const m = location.hash.match(/^#r=(.+)$/);
     return m ? decodeURIComponent(m[1]) : null;
@@ -179,10 +180,12 @@
       ${syncBox()}
       <div class="foot">
         <span>Version ${VERSION} · build ${BUILD} · What's new: ${esc(WHATS_NEW)}</span>
-        <span class="btns">${WEB ? '<a class="ghost" href="#setup">Set up Snag on your phone</a>' : ''}<button class="ghost" id="export">Back up recipes</button><label class="ghost" style="cursor:pointer">Restore backup<input id="import" type="file" accept="application/json,.json" hidden></label></span>
+        <span class="btns"><button class="ghost" id="report">Report a problem</button><button class="ghost" id="mytickets">My tickets</button>${WEB ? '<a class="ghost" href="#setup">Set up Snag on your phone</a>' : ''}<button class="ghost" id="export">Back up recipes</button><label class="ghost" style="cursor:pointer">Restore backup<input id="import" type="file" accept="application/json,.json" hidden></label></span>
       </div>
     </div>`;
 
+    document.getElementById('mytickets').onclick = () => { location.hash = 'tickets'; };
+    document.getElementById('report').onclick = () => HELP.open({ screen: 'Sticker Book' + (active.length ? ' · ' + active[0] : '') });
     const qi = document.getElementById('q');
     qi.addEventListener('input', () => { query = qi.value; const pos = qi.selectionStart; renderLibrary(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); });
     app.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { sort = b.dataset.sort; renderLibrary(); });
@@ -390,6 +393,7 @@
           <button class="ghost" id="clear">Clear ticks</button>
           <button class="ghost" id="del">Delete sticker</button>
         </div>
+        <p class="note"><button class="linkbtn" id="problem">Problem with this recipe?</button></p>
         <p class="note">${r.method === 'page-text' ? 'This page had no recipe data, so Snag read the page text. Check the list looks right.' : r.method === 'selection' ? 'Snagged from the text you selected.' : 'Snagged from the recipe data on the page.'} Grams are converted from cups using typical weights.</p>
       </div></section>`;
 
@@ -438,6 +442,7 @@
       toast(c.cooked === SHINY_AT ? 'Your sticker went shiny!' : 'Nice! Logged another cook.');
     };
     document.getElementById('clear').onclick = async () => { const c = cur(id); if (!c) return; c.checked = []; c.doneSteps = []; await save(c); renderRecipe(id); };
+    card.querySelector('#problem').onclick = () => HELP.open({ screen: 'Recipe', recipe: r.title, link: safeUrl(r.url) });
     document.getElementById('del').onclick = () => confirmBox(`Delete “${r.title}”?`, dropbox ? `The sticker is removed from ${HERE} and from Dropbox.` : `The sticker and your ticks are removed from ${HERE}.`, 'Delete', async () => {
       await window.SnagSync.markDeleted(id);
       recipes = recipes.filter(x => x.id !== id); location.hash = ''; await save();
@@ -502,6 +507,7 @@
   }
 
   function render() {
+    if (HELP.isRoute(location.hash)) { lastRecipe = null; hidePop(); return HELP.render(app, toast); }
     if (WEB && /^#(setup|paste)$/.test(location.hash)) hidePop();
     if (WEB && location.hash === '#setup') { lastRecipe = null; return WEB.renderSetup(app, toast); }
     if (WEB && location.hash === '#paste') { lastRecipe = null; return WEB.renderPaste(app, toast); }
@@ -521,6 +527,7 @@
   // The phone version first finishes a Dropbox sign-in or a new snag carried in the address.
   async function start() {
     const msg = WEB ? await WEB.boot() : null;
+    HELP.init({ version: VERSION, build: BUILD, web: !!WEB });
     await load(); render();
     if (WEB) WEB.afterRender(msg, toast);
     if (dropbox && !(msg && msg.synced)) runSync();
