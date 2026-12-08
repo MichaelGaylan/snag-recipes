@@ -23,3 +23,18 @@ self.addEventListener('fetch', (e) => {
     return res;
   }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./'))));
 });
+// Reply alerts (RCP-026): the support desk pushes "Reply to SUP-0012" when Snag support answers a ticket.
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) {}
+  e.waitUntil(self.registration.showNotification('Snag support replied', { body: d.no ? `Tap to see the reply to ${d.no}.` : 'Tap to see the reply.', tag: d.no || 'snag-reply', icon: 'img/icon192.png', badge: 'img/icon192.png', data: d }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const no = (e.notification.data && e.notification.data.no) || '';
+  const url = new URL('./' + (no ? '#ticket=' + encodeURIComponent(no) : '#tickets'), self.registration.scope).href;
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const w = list.find(c => c.url.startsWith(self.registration.scope));
+    if (w) return w.navigate(url).then(c => (c || w).focus()).catch(() => w.focus());
+    return clients.openWindow(url);
+  }));
+});

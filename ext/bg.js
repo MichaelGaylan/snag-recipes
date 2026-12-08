@@ -80,3 +80,24 @@ async function snag(tab, info) {
 
 // Exposed for testing from the service worker console.
 self.snag = snag;
+
+// Reply alerts (RCP-026): the support desk pushes "Reply to SUP-0012" when Snag support answers a ticket.
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) {}
+  e.waitUntil(Promise.all([
+    self.registration.showNotification('Snag support replied', { body: d.no ? `Click to see the reply to ${d.no}.` : 'Click to see the reply.', tag: d.no || 'snag-reply', icon: 'img/icon128.png', data: d }),
+    chrome.action.getBadgeText({}).then(t => chrome.action.setBadgeText({ text: String((parseInt(t, 10) || 0) + 1) })),
+    chrome.action.setBadgeBackgroundColor({ color: '#ff3d8b' }),
+  ]));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const no = (e.notification.data && e.notification.data.no) || '';
+  e.waitUntil(openAt(no ? '#ticket=' + encodeURIComponent(no) : '#tickets'));
+});
+async function openAt(hash) {
+  const base = chrome.runtime.getURL('app.html');
+  const open = (await chrome.tabs.query({})).find(t => t.url && t.url.startsWith(base));
+  if (open) { await chrome.tabs.update(open.id, { url: base + hash, active: true }); if (open.windowId != null) chrome.windows.update(open.windowId, { focused: true }); }
+  else await chrome.tabs.create({ url: base + hash });
+}

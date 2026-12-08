@@ -1,4 +1,4 @@
-IMPORT RECIPE APP (Snag) — version 0.7.0, build 2026.12.07-4
+IMPORT RECIPE APP (Snag) — version 0.7.1, build 2026.12.08-1
 
 Install on a laptop (Chrome or Edge, Windows or Mac). One time, about a minute.
 

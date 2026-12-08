@@ -1,8 +1,8 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.7.0';
-  const BUILD = '2026.12.07-4';
-  const WHATS_NEW = 'Something not working? Tap Report a problem at the bottom, and see the answers in My tickets.';
+  const VERSION = '0.7.1';
+  const BUILD = '2026.12.08-1';
+  const WHATS_NEW = 'When Snag support replies to your ticket, Snag shows it when you open it, and can send you an alert.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;
@@ -172,6 +172,7 @@
         <label class="search"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" stroke="#1d1736" stroke-width="2.5" fill="none"/><path d="M13 13l5 5" stroke="#1d1736" stroke-width="2.5" stroke-linecap="round"/></svg>
           <input id="q" type="search" placeholder="Search recipes or ingredients" aria-label="Search recipes or ingredients" value="${esc(query)}"></label>
       </div>
+      <div data-help-alert hidden></div>
       <div class="chips" role="group" aria-label="Sort">
         ${[['new', 'Newest'], ['az', 'A to Z'], ['cooked', 'Most cooked'], ['shiny', 'Shiny']].map(([k, l]) => `<button class="chip" data-sort="${k}" aria-pressed="${sort === k}">${l}</button>`).join('')}
       </div>
@@ -180,10 +181,11 @@
       ${syncBox()}
       <div class="foot">
         <span>Version ${VERSION} · build ${BUILD} · What's new: ${esc(WHATS_NEW)}</span>
-        <span class="btns"><button class="ghost" id="report">Report a problem</button><button class="ghost" id="mytickets">My tickets</button>${WEB ? '<a class="ghost" href="#setup">Set up Snag on your phone</a>' : ''}<button class="ghost" id="export">Back up recipes</button><label class="ghost" style="cursor:pointer">Restore backup<input id="import" type="file" accept="application/json,.json" hidden></label></span>
+        <span class="btns"><button class="ghost" id="report">Report a problem</button><button class="ghost" id="mytickets">My tickets <span class="tk-badge" hidden></span></button>${WEB ? '<a class="ghost" href="#setup">Set up Snag on your phone</a>' : ''}<button class="ghost" id="export">Back up recipes</button><label class="ghost" style="cursor:pointer">Restore backup<input id="import" type="file" accept="application/json,.json" hidden></label></span>
       </div>
     </div>`;
 
+    HELP.paint();
     document.getElementById('mytickets').onclick = () => { location.hash = 'tickets'; };
     document.getElementById('report').onclick = () => HELP.open({ screen: 'Sticker Book' + (active.length ? ' · ' + active[0] : '') });
     const qi = document.getElementById('q');

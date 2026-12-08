@@ -196,3 +196,16 @@ body.popped { overflow: hidden; }
 .help .msg.note { background: transparent; color: var(--muted); font-size: 14px; padding: 2px 14px; }
 .help .msg .who { font-size: 13px; color: var(--muted); font-weight: 800; margin-bottom: 4px; white-space: normal; }
 .help .msg .shotprev { margin-top: 8px; }
+
+/* Reply alerts (RCP-026) */
+.replied { margin-top: 18px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff; border: 3px solid var(--pink); border-radius: 22px; padding: 12px 14px; font-weight: 700; box-shadow: 0 5px 0 var(--pink-d); animation: replied-in .5s cubic-bezier(.2,.9,.3,1.3) both; }
+.replied > span:nth-child(2) { flex: 1 1 200px; }
+.replied .bell { font-size: 26px; }
+.replied .cta.small { height: 44px; font-size: 17px; padding: 0 18px; display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
+@keyframes replied-in { from { transform: translateY(-12px); opacity: 0; } }
+.tk-badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--pink); color: #fff; font-size: 13px; font-weight: 900; }
+.tk-badge[hidden] { display: none; }
+.newdot { display: inline-block; background: var(--pink); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 900; vertical-align: 2px; }
+.help .alerts { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #fff; border-radius: 18px; padding: 12px 14px; }
+.help .alerts-on { margin: 0; font-weight: 800; }
+.help .pushcard:empty { display: none; }
