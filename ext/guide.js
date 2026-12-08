@@ -70,7 +70,7 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
 ## Settings
 
 - Tap the Settings gear at the top right of the Sticker Book (there is also a Settings button at the
-  bottom). Settings has four sections: Themes, Help, Report a problem, and About Snag.
+  bottom). Settings has five sections: Themes, Share app, Help, Report a problem, and About Snag.
 - All sections start closed. Tap a section's name to open it; opening another section closes the one
   that was open. Tap an open section's name again to close it.
 - **Themes:** at the top is the theme in use. Below it are tabs: Snag Classic (yellow, pink and ink
@@ -81,6 +81,9 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
 - **See-through slider** (shown with a picture theme): slide right to make the picture more
   see-through, down to just a soft tint of its colour; slide left for the full picture.
 - The theme and the slider are kept on this device or computer only.
+- **Share app:** shows Snag's link (michaelgaylan.github.io/snag-recipes/#setup). "Share app" opens the
+  phone's or computer's share menu (or copies the link where there is none); "Copy link" copies it.
+  The link opens a page with the setup steps for a friend's iPhone or Android phone.
 - **Help:** this guide, one topic per fold.
 - **Report a problem:** buttons for Report a problem and My tickets.
 - **About Snag:** the version, build, whether it is the phone app or the laptop extension, and what's new.
