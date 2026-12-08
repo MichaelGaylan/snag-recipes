@@ -410,3 +410,5 @@ body.popped { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .foldbtn .chev { transition: none; } }
 .top { position: relative; }
 @media (max-width: 640px) { .gear { position: absolute; top: 0; right: 0; width: 52px; padding: 0; justify-content: center; } .gear span { display: none; } .top h1 { padding-right: 60px; } }
+.sharelink { background: var(--card); border: 3px dashed var(--ink); border-radius: 14px; padding: 10px 12px; font-weight: 800; overflow-wrap: anywhere; margin-bottom: 12px; user-select: all; }
+.settings .cta.small { height: 48px; font-size: 18px; padding: 0 22px; }

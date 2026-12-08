@@ -174,7 +174,8 @@
 
   let cfg = { version: '', build: '', whatsNew: '', web: false, report: null };
   function init(c) { cfg = { ...cfg, ...c }; }
-  const isRoute = (h) => h === '#settings';
+  const SHARE_URL = 'https://michaelgaylan.github.io/snag-recipes/#setup';
+    const isRoute = (h) => h === '#settings';
 
   function render(app) {
     document.title = 'Settings · Snag';
@@ -184,6 +185,11 @@
     const help = `<p>Tap a topic to read it.</p><div class="folds">${topics.map((t, i) => fold('help' + i, t.title, '', topicHtml(t), 1)).join('')}</div>`;
     const problem = `<p>Something not working? Send a report and see the answers in My tickets.</p>
       <div class="row"><button type="button" class="ghost" id="st-report">Report a problem</button><a class="ghost" href="#tickets">My tickets <span class="tk-badge" hidden></span></a></div>`;
+    // Share Snag: the phone app's address with its setup page, which shows the right steps for each phone or laptop.
+    const share = `<p>Send a friend the link to Snag. It opens a page with the setup steps for their iPhone or Android phone.</p>
+      <div class="sharelink"><span id="sh-url">${esc(SHARE_URL)}</span></div>
+      <div class="row"><button type="button" class="cta small" id="sh-go">Share app</button><button type="button" class="ghost" id="sh-copy">Copy link</button></div>
+      <p class="hint" id="sh-st" role="status"></p>`;
     const about = `<p><b>Snag</b> (Import Recipe App) snags the recipe from a web page and keeps the ingredients and steps in your Sticker Book.</p>
       <dl class="facts"><dt>Version</dt><dd>${esc(cfg.version)}</dd><dt>Build</dt><dd>${esc(cfg.build)}</dd>
         <dt>Running as</dt><dd>${cfg.web ? 'Phone app' : 'Laptop extension (Chrome or Edge)'}</dd>
@@ -194,6 +200,7 @@
       <h1>Settings</h1>
       <div class="folds top">
         ${fold('themes', 'Themes', 'Pictures and colours for Snag', themesHtml())}
+        ${fold('share', 'Share app', 'Send Snag to a friend', share)}
         ${fold('help', 'Help', 'How to use Snag', help)}
         ${fold('problem', 'Report a problem', 'and My tickets', problem)}
         ${fold('about', 'About Snag', 'Version ' + cfg.version, about)}
@@ -202,6 +209,16 @@
     wireFolds(app);
     wireThemes(app);
     if (window.SnagSupport && window.SnagSupport.paint) window.SnagSupport.paint();
+    const st = app.querySelector('#sh-st');
+    const copy = async () => {
+      try { await navigator.clipboard.writeText(SHARE_URL); st.textContent = 'Link copied. Paste it into a text or email.'; }
+      catch (e) { const r = document.createRange(); r.selectNodeContents(app.querySelector('#sh-url')); getSelection().removeAllRanges(); getSelection().addRange(r); st.textContent = 'Press and hold (or right-click) the link above and copy it.'; }
+    };
+    app.querySelector('#sh-copy').onclick = copy;
+    app.querySelector('#sh-go').onclick = async () => {
+      if (navigator.share) { try { await navigator.share({ title: 'Snag', text: 'Snag keeps recipes from any web page, without the ads. Get it here:', url: SHARE_URL }); st.textContent = ''; } catch (e) {} return; }
+      copy();
+    };
     const r = app.querySelector('#st-report'); if (r) r.onclick = () => (cfg.report ? cfg.report() : (location.hash = 'report'));
   }
 
