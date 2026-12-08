@@ -65,11 +65,23 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
 
 - The phone app updates itself: close it fully and open it again to pick up a new version.
 - The laptop extension updates when you copy the new folder over the old one and reload it.
-- The version and build are at the bottom of the Sticker Book.
+- The version and build are at the bottom of the Sticker Book and in Settings › About Snag.
+
+## Settings
+
+- Tap the Settings gear at the top right of the Sticker Book (there is also a Settings button at the
+  bottom). Settings has four sections: Themes, Help, Report a problem, and About Snag.
+- All sections start closed. Tap a section's name to open it; opening another section closes the one
+  that was open. Tap an open section's name again to close it.
+- **Themes:** tap a theme to change Snag's colours. The choice is kept on this device or computer only.
+  Snag Classic (yellow, pink and ink blue) is the first theme; more are on the way.
+- **Help:** this guide, one topic per fold.
+- **Report a problem:** buttons for Report a problem and My tickets.
+- **About Snag:** the version, build, whether it is the phone app or the laptop extension, and what's new.
 
 ## Report a problem
 
-- At the bottom of the Sticker Book, tap Report a problem. In a recipe, tap "Problem with this
+- At the bottom of the Sticker Book (or in Settings › Report a problem), tap Report a problem. In a recipe, tap "Problem with this
   recipe?" to send that recipe's web address too. Type what happened, optionally add a screenshot,
   your name and your email (replies are emailed to you too), and tap Send.
 - You get a ticket number like SUP-0012. My tickets shows your tickets, their replies, and lets you

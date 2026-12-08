@@ -5,7 +5,7 @@ body { -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-i
 a.ghost { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
 .setup h1 { font-size: clamp(38px, 8vw, 60px); margin-top: 14px; }
 .setup .lead { font-weight: 800; font-size: 18px; }
-.setup .warn { background: #fff; border-radius: 16px; padding: 12px 16px; font-weight: 800; }
+.setup .warn { background: var(--card); border-radius: 16px; padding: 12px 16px; font-weight: 800; }
 .setup .card { background: var(--paper); border-radius: 26px; padding: 18px 20px; margin: 16px 0; }
 .setup .card h2 { font-size: 24px; display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .setup .num { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--pink); color: #fff; font-size: 20px; flex: none; }
@@ -19,10 +19,10 @@ a.ghost { display: inline-flex; align-items: center; text-decoration: none; colo
 .snagged.go .shand { animation: s-reach 1.6s cubic-bezier(.2,.9,.3,1.1) forwards; }
 .snagged.go .scard { animation: s-card 1.6s cubic-bezier(.5,-0.3,.6,1) forwards; }
 .sbox { position: relative; background: var(--sun); border-radius: 26px; padding: 16px 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: min(520px, 100%); box-shadow: 0 8px 0 var(--sun-d), 0 20px 40px rgba(0,0,0,.25); transform: translateY(140%); animation: s-up .4s .9s cubic-bezier(.2,.9,.3,1.2) forwards; font-weight: 700; }
-.sbox.sad { background: #fff; box-shadow: 0 8px 0 #d8d4e8, 0 20px 40px rgba(0,0,0,.25); animation-delay: 0s; }
+.sbox.sad { background: var(--card); box-shadow: 0 8px 0 #d8d4e8, 0 20px 40px rgba(0,0,0,.25); animation-delay: 0s; }
 .sbox .big { font-family: Baloo, Nunito, system-ui, sans-serif; font-weight: 800; font-size: 34px; line-height: 1; }
 .schips { display: flex; gap: 8px; flex-wrap: wrap; }
-.schip { background: #fff; border-radius: 999px; padding: 7px 12px; font-weight: 800; font-size: 14px; }
+.schip { background: var(--card); border-radius: 999px; padding: 7px 12px; font-weight: 800; font-size: 14px; }
 .schip.dark { background: var(--ink); color: var(--sun); }
 @keyframes s-reach { 0% { transform: translateY(-110%) rotate(6deg); } 35% { transform: translateY(-10%) rotate(-2deg); } 50% { transform: translateY(-14%); } 100% { transform: translateY(-130%); } }
 @keyframes s-card { 0%, 45% { opacity: 1; transform: rotate(-4deg); } 55% { transform: translateY(6px) rotate(-6deg); } 100% { opacity: 1; transform: translateY(-120vh) rotate(-10deg); } }

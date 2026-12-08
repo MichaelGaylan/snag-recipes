@@ -3,6 +3,7 @@
 // node test/support-test.js [phone|laptop|both]
 const { chromium, devices } = require('playwright');
 const fs = require('fs'), path = require('path'), os = require('os');
+const VERSION = fs.readFileSync(path.join(__dirname, '..', 'ext', 'app.js'), 'utf8').match(/const VERSION = '([^']+)'/)[1];
 const OUT = __dirname + '/shots'; fs.mkdirSync(OUT, { recursive: true });
 const which = process.argv[2] || 'both';
 let fails = 0;
@@ -120,7 +121,7 @@ async function flow(page, log, tag, base) {
   ok(c && c.body.app === 'snag', tag + ': create sends app "snag"');
   ok(c && /^data:image\/jpeg;base64,/.test(c.body.shot) && c.body.shot.length <= 900000, tag + ': screenshot shrunk to JPEG under 900,000 chars (' + (c && c.body.shot.length) + ')');
   ok(c && !/4111|12\.99/.test(c.body.text), tag + ': card number and amount scrubbed: ' + (c && c.body.text.slice(0, 70)));
-  ok(c && c.body.ctx.version === '0.7.1' && c.body.ctx.build && c.body.ctx.screen === 'Sticker Book' && c.body.ctx.where === (tag === 'phone' ? 'web' : 'chrome-extension'), tag + ': ctx ' + JSON.stringify(c && c.body.ctx));
+  ok(c && c.body.ctx.version === VERSION && c.body.ctx.build && c.body.ctx.screen === 'Sticker Book' && c.body.ctx.where === (tag === 'phone' ? 'web' : 'chrome-extension'), tag + ': ctx ' + JSON.stringify(c && c.body.ctx));
   ok(await page.locator('.msg.assistant').count() === 1, tag + ': first answer shown');
   // My tickets → open → reply → close → reopen
   await page.click('.bar a[href="#tickets"], .row a[href="#tickets"] >> nth=0');
@@ -139,7 +140,7 @@ async function flow(page, log, tag, base) {
   const keys = new Set(log.map(x => x.auth));
   ok(keys.size === 1 && log.every(x => x.body.app === 'snag'), tag + ': one device key, app on every call (' + log.map(x => x.op).join(',') + ')');
   await page.waitForTimeout(3500);
-  ok(log.some(x => x.op === 'guide' && x.body.version === '0.7.1' && x.body.text.length > 200), tag + ': user guide sent');
+  ok(log.some(x => x.op === 'guide' && x.body.version === VERSION && x.body.text.length > 200), tag + ': user guide sent');
   // Recipe link: from a recipe, the page address goes with it.
   await page.goto(base + '#');
   await page.waitForTimeout(400);
