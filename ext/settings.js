@@ -54,8 +54,8 @@
     root.dataset.theme = t.id;
     root.classList.toggle('picture-theme', !!t.img);
     const l = bgLayer();
-    l.style.backgroundImage = t.img ? `url("${t.img}")` : '';
     if (t.img) l.style.setProperty('--themeimg', `url("${t.img}")`); else l.style.removeProperty('--themeimg');
+    if (t.img) l.style.setProperty('--themewide', `url("${t.img.replace('themes/', 'themes/wide/')}")`); else l.style.removeProperty('--themewide');
     setSee(seeThrough());
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', colours(t)['--page']);

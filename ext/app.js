@@ -1,8 +1,8 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.9.1';
-  const BUILD = '2026.12.08-4';
-  const WHATS_NEW = 'Share app: send Snag to a friend from Settings › Share app.';
+  const VERSION = '0.9.3';
+  const BUILD = '2026.12.08-6';
+  const WHATS_NEW = 'Report a problem and My tickets reach the help desk at its new web address.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;

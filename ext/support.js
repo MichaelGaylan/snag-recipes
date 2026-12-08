@@ -2,7 +2,7 @@
 // Tickets go to Gaylan's one support desk on the Tallward relay; Snag keeps no inbox, AI or email of its own.
 // Contract: MichaelGaylan/tipline FORMAT.md → Support desk → "Personal apps with no business: Snag, Photo3D" (TPL-138).
 (() => {
-  const DESK = 'https://tipline-relay.michaelgaylan.workers.dev/support/';
+  const DESK = 'https://tipline-relay.vybeon.workers.dev/support/';
   const APP = 'snag';
   const KEY = 'support.deviceKey', ME = 'support.me', GUIDE_SENT = 'support.guideSent', SEEN = 'support.seen', PUSH = 'support.push';
   const SHOT_MAX = 900000; // the desk's limit for one screenshot data URL

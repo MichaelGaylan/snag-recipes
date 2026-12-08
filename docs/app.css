@@ -232,12 +232,9 @@ body.popped { overflow: hidden; }
 .fold.sub ul { margin: 0; padding-left: 20px; } .fold.sub li { margin: 6px 0; }
 .settings .row { display: flex; gap: 10px; flex-wrap: wrap; }
 /* Themes (RCP-029): picture layer, see-through slider, category tabs that deal their pictures down like cards */
-#themebg { position: fixed; inset: 0; z-index: -1; background: center bottom / cover no-repeat; transition: opacity .2s; pointer-events: none; }
-/* Wide screens: a soft, blurred wash of the picture fills the screen, and the picture itself stands at the right edge. */
-@media (min-aspect-ratio: 1/1) {
-  #themebg { background: var(--themeimg) right bottom / auto 100% no-repeat; overflow: hidden; }
-  #themebg::before { content: ""; position: absolute; inset: -60px; z-index: -1; background: var(--themeimg) center / cover no-repeat; filter: blur(40px) saturate(1.1); }
-}
+#themebg { position: fixed; inset: 0; z-index: -1; background: var(--themeimg, none) center bottom / cover no-repeat; transition: opacity .2s; pointer-events: none; }
+/* Wide screens (laptop): the full picture, widened (img/themes/wide/) so the food stays crisp at the bottom middle. */
+@media (min-aspect-ratio: 1/1) { #themebg { background: var(--themewide, none) center bottom / cover no-repeat; } }
 .picture-theme .book, .picture-theme .fold:not(.sub), .picture-theme .help .card { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .tnow { display: flex; gap: 14px; align-items: center; background: var(--card); border-radius: 18px; padding: 10px; }
 .tnow.pop { animation: tnow-pop .45s cubic-bezier(.2,.9,.3,1.4); }

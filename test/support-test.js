@@ -172,7 +172,7 @@ const RECIPE = { id: 'r1', title: 'Lemon Drizzle Cake', site: 'example.com', url
   if (which !== 'laptop') {
     const browser = await chromium.launch({ channel: 'chromium' }); // full Chromium: the headless shell blocks notifications
     const ctx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 2 });
-    const log = []; const desk = practiceDesk(log); await ctx.route(/tipline-relay\.michaelgaylan\.workers\.dev/, desk);
+    const log = []; const desk = practiceDesk(log); await ctx.route(/tipline-relay\.vybeon\.workers\.dev/, desk);
     await ctx.addInitScript(FAKE_PUSH); await ctx.grantPermissions(['notifications'], { origin: 'http://localhost:8766' });
     const page = await ctx.newPage(); const errs = [];
     page.on('pageerror', e => errs.push(e.message));
@@ -194,7 +194,7 @@ const RECIPE = { id: 'r1', title: 'Lemon Drizzle Cake', site: 'example.com', url
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'snag-prof-'));
     const ext = path.resolve(__dirname, '..', 'ext');
     const ctx = await chromium.launchPersistentContext(dir, { channel: 'chromium', headless: true, viewport: { width: 1280, height: 860 }, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
-    const log = []; const desk = practiceDesk(log); await ctx.route(/tipline-relay\.michaelgaylan\.workers\.dev/, desk);
+    const log = []; const desk = practiceDesk(log); await ctx.route(/tipline-relay\.vybeon\.workers\.dev/, desk);
     await ctx.addInitScript(FAKE_PUSH);
     let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
     const id = sw.url().split('/')[2];
