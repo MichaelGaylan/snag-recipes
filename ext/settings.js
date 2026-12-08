@@ -194,10 +194,12 @@
       <dl class="facts"><dt>Version</dt><dd>${esc(cfg.version)}</dd><dt>Build</dt><dd>${esc(cfg.build)}</dd>
         <dt>Running as</dt><dd>${cfg.web ? 'Phone app' : 'Laptop extension (Chrome or Edge)'}</dd>
         <dt>What's new</dt><dd>${esc(cfg.whatsNew)}</dd></dl>
-      <p class="hint">Snag is free, with no account or purchases. Your recipes stay on ${cfg.web ? 'this device' : 'this computer'} and in your own Dropbox if you connect it.</p>`;
+      <p class="hint">Snag is free, with no account or purchases. Your recipes stay on ${cfg.web ? 'this device' : 'this computer'} and in your own Dropbox if you connect it.</p>
+      ${window.SnagCoffee ? window.SnagCoffee.aboutHtml() : ''}`;
     app.innerHTML = `<div class="wrapper help settings">
       <div class="bar"><a class="round" href="#" aria-label="Back to Sticker Book"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3 L5 9 L11 15" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
       <h1>Settings</h1>
+      ${window.SnagCoffee ? window.SnagCoffee.settingsTop() : ''}
       <div class="folds top">
         ${fold('themes', 'Themes', 'Pictures and colours for Snag', themesHtml())}
         ${fold('share', 'Share app', 'Send Snag to a friend', share)}
@@ -208,6 +210,7 @@
     </div>`;
     wireFolds(app);
     wireThemes(app);
+    if (window.SnagCoffee) window.SnagCoffee.wire(app);
     if (window.SnagSupport && window.SnagSupport.paint) window.SnagSupport.paint();
     const st = app.querySelector('#sh-st');
     const copy = async () => {

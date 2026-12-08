@@ -75,6 +75,8 @@ async function snag(tab, info) {
       partial: !(saved.ingredients.length && saved.steps.length)
     } : { ok: false }]
   }).catch(() => {});
+  // A happy moment for the Buy me a coffee cup (RCP-033): just the time, kept on this computer.
+  if (saved) await chrome.storage.local.set({ coffeeSnagAt: Date.now() });
   if (saved) await self.SnagSync.sync();
 }
 

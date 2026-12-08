@@ -1,8 +1,8 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.9.3';
-  const BUILD = '2026.12.08-6';
-  const WHATS_NEW = 'Report a problem and My tickets reach the help desk at its new web address.';
+  const VERSION = '0.10.0';
+  const BUILD = '2026.12.08-7';
+  const WHATS_NEW = 'Buy me a coffee: an optional way to thank the developer, in Settings and About, with rare gentle reminders.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;
@@ -97,6 +97,7 @@
     if (changes.customTags) customTags = changes.customTags.newValue || [];
     if (changes.dropbox) dropbox = changes.dropbox.newValue || null;
     if (changes.syncState) syncState = changes.syncState.newValue || null;
+    if (changes.coffeeSnagAt && COFFEE) COFFEE.checkSnag();
     if (changes.recipes) {
       recipes = changes.recipes.newValue || [];
       if (selfWrite > 0) { selfWrite--; if (onLibrary()) renderLibrary(); return; }
@@ -110,6 +111,7 @@
 
   const HELP = window.SnagSupport;
   const SETTINGS = window.SnagSettings;
+  const COFFEE = window.SnagCoffee;
   const onLibrary = () => !route() && !/^#(setup|paste)$/.test(location.hash) && !HELP.isRoute(location.hash) && !SETTINGS.isRoute(location.hash);
   function route() {
     const m = location.hash.match(/^#r=(.+)$/);
@@ -444,6 +446,7 @@
       await save(c);
       renderRecipe(id);
       toast(c.cooked === SHINY_AT ? 'Your sticker went shiny!' : 'Nice! Logged another cook.');
+      if (COFFEE) COFFEE.happy(2800);
     };
     document.getElementById('clear').onclick = async () => { const c = cur(id); if (!c) return; c.checked = []; c.doneSteps = []; await save(c); renderRecipe(id); };
     card.querySelector('#problem').onclick = () => HELP.open({ screen: 'Recipe', recipe: r.title, link: safeUrl(r.url) });
@@ -536,6 +539,13 @@
     SETTINGS.init({ version: VERSION, build: BUILD, whatsNew: WHATS_NEW, web: !!WEB, report: () => HELP.open({ screen: 'Settings' }) });
     await load(); render();
     if (WEB) WEB.afterRender(msg, toast);
+    // Buy me a coffee (RCP-033): count this open; maybe the drifting card on the Sticker Book, or the cup after a snag.
+    if (COFFEE && !/^#(add=|nothing)/.test(location.hash)) {
+      COFFEE.opened();
+      if (msg && msg.snagged) COFFEE.happy(5200);
+      else if (onLibrary()) COFFEE.onBook();
+      if (!WEB) COFFEE.checkSnag();
+    }
     if (dropbox && !(msg && msg.synced)) runSync();
   }
   start();

@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Import Recipe App",
   "short_name": "Snag",
-  "version": "0.9.3",
-  "version_name": "0.9.3 build 2026.12.08-6",
+  "version": "0.10.0",
+  "version_name": "0.10.0 build 2026.12.08-7",
   "description": "Right-click any recipe page, Add to \u203a Import Recipe App, and Snag it! Keeps the recipe, leaves the ads and life story behind.",
   "icons": {
     "16": "img/icon16.png",

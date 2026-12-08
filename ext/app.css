@@ -409,3 +409,30 @@ body.popped { overflow: hidden; }
 @media (max-width: 640px) { .gear { position: absolute; top: 0; right: 0; width: 52px; padding: 0; justify-content: center; } .gear span { display: none; } .top h1 { padding-right: 60px; } }
 .sharelink { background: var(--card); border: 3px dashed var(--ink); border-radius: 14px; padding: 10px 12px; font-weight: 800; overflow-wrap: anywhere; margin-bottom: 12px; user-select: all; }
 .settings .cta.small { height: 48px; font-size: 18px; padding: 0 22px; }
+
+/* Buy me a coffee (RCP-033): gentle, never blocks anything. */
+.coffee-top { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; height: 44px; padding: 0 16px 0 10px; border-radius: 999px; border: 3px solid var(--ink); background: var(--card); color: var(--ink); font-weight: 800; font-size: 15px; cursor: pointer; }
+.coffee-top:hover .cupsvg, .coffee-btn:hover .cupsvg { transform: rotate(-8deg); }
+.cupsvg { color: var(--ink); flex: none; transition: transform .2s; }
+.coffee-btn { gap: 8px; }
+.coffee-card { position: fixed; left: 0; bottom: 18px; z-index: 9; width: min(320px, 76vw); pointer-events: none; opacity: 0; transition: opacity 1.2s; animation: coffee-drift 30s ease-in-out infinite alternate; }
+.coffee-card.in { opacity: 1; }
+.coffee-card:has(.cc-in:hover), .coffee-card:focus-within { animation-play-state: paused; }
+.coffee-card.bye, .coffee-cup.bye { opacity: 0; transition: opacity .35s; }
+.coffee-card .cc-in { pointer-events: auto; position: relative; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; background: #fff; border: 2px solid var(--ink); border-radius: 22px; padding: 12px 38px 12px 14px; box-shadow: 0 6px 18px rgba(29, 23, 54, .18); font-size: 15px; line-height: 1.35; }
+.coffee-card p { margin: 0; font-weight: 700; }
+.coffee-card .cc-row { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cc-go { height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--sun); box-shadow: 0 3px 0 var(--sun-d); font-weight: 800; font-size: 14px; color: var(--ink); cursor: pointer; }
+.cc-never { border: 0; background: none; font-weight: 700; font-size: 13px; text-decoration: underline; color: var(--muted); height: 34px; padding: 0 6px; cursor: pointer; }
+.cc-x { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; font-size: 22px; line-height: 1; color: var(--muted); cursor: pointer; }
+.cc-x:hover { background: rgba(29, 23, 54, .08); }
+@keyframes coffee-drift { from { transform: translateX(14px); } to { transform: translateX(calc(100vw - 100% - 14px)); } }
+.coffee-cup { position: fixed; right: 16px; bottom: 18px; z-index: 9; display: flex; align-items: flex-end; gap: 8px; transform: translateY(140%); transition: transform .6s cubic-bezier(.2, 1.4, .4, 1); }
+.coffee-cup.in { transform: none; }
+.coffee-cup.bye { transform: translateY(140%); transition: transform .35s, opacity .35s; }
+.cp-bubble { background: #fff; border: 2px solid var(--ink); border-radius: 18px 18px 4px 18px; padding: 8px 12px 4px; max-width: 200px; font-size: 14px; font-weight: 700; line-height: 1.3; box-shadow: 0 4px 12px rgba(29, 23, 54, .16); }
+.cp-bubble .cc-never { display: block; padding: 0; height: 28px; }
+.cp-cup { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--ink); background: var(--sun); box-shadow: 0 4px 0 var(--sun-d); display: grid; place-items: center; cursor: pointer; animation: coffee-wiggle 2.4s ease-in-out .7s infinite; }
+.coffee-cup .cc-x { position: absolute; top: -12px; right: -8px; width: 28px; height: 28px; background: var(--card); border: 2px solid var(--ink); font-size: 18px; color: var(--ink); }
+@keyframes coffee-wiggle { 0%, 60%, 100% { transform: rotate(0); } 66% { transform: rotate(-12deg); } 74% { transform: rotate(10deg); } 82% { transform: rotate(-7deg); } 90% { transform: rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) { .coffee-card { animation: none; left: 14px; } .cp-cup { animation: none; } .coffee-cup { transition: none; } }

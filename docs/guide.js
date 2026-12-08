@@ -70,7 +70,8 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
 ## Settings
 
 - Tap the Settings gear at the top right of the Sticker Book (there is also a Settings button at the
-  bottom). Settings has five sections: Themes, Share app, Help, Report a problem, and About Snag.
+  bottom). At the top of Settings is a small coffee cup with "Buy me a coffee" (see Buy me a coffee
+  below). Settings has five sections: Themes, Share app, Help, Report a problem, and About Snag.
 - All sections start closed. Tap a section's name to open it; opening another section closes the one
   that was open. Tap an open section's name again to close it.
 - **Themes:** at the top is the theme in use. Below it are tabs: Snag Classic (yellow, pink and ink
@@ -86,7 +87,22 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
   The link opens a page with the setup steps for a friend's iPhone or Android phone.
 - **Help:** this guide, one topic per fold.
 - **Report a problem:** buttons for Report a problem and My tickets.
-- **About Snag:** the version, build, whether it is the phone app or the laptop extension, and what's new.
+- **About Snag:** the version, build, whether it is the phone app or the laptop extension, what's new,
+  and a "Buy me a coffee" button.
+
+## Buy me a coffee
+
+- Snag is free. "Buy me a coffee" is an optional tip for the developer; it unlocks nothing and Snag
+  works the same without it. Tapping any "Buy me a coffee" button opens the developer's Square
+  payment page in a new tab, where the payment is made (Snag never sees card details).
+- It is always at the top of Settings (the coffee cup) and in Settings › About Snag.
+- Now and then Snag gently reminds you, taking turns: a soft card that slowly drifts along the bottom
+  of the Sticker Book, or a small wiggling coffee cup that pops up in the corner after a snag or after
+  tapping "I cooked it!". Neither blocks anything. Tap × to close it, or "Don't ask again" to stop
+  the reminders for good (the buttons in Settings stay).
+- Reminders never show in the first 3 days or the first 5 times Snag is opened. After that there is at
+  most one reminder every 2 weeks. After tapping "Buy me a coffee", there are no reminders for 90 days.
+- These counts are kept on this device or computer only. Nothing is tracked or sent anywhere.
 
 ## Report a problem
 
@@ -114,6 +130,6 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
   "Problem with this recipe?" so the sifter can be improved.
 - Photo missing: some sites block their photos from other apps; Snag shows a food icon instead.
 - "Dropbox sign-in expired. Connect again.": tap Connect Dropbox again.
-- Snag costs nothing and has no purchases or accounts. Questions about money or anything else
-  Snag doesn't do go to a person.
+- Snag costs nothing and has no purchases or accounts. "Buy me a coffee" is an optional tip paid on
+  Square's page, not in Snag. Questions about a tip, money or anything else Snag doesn't do go to a person.
 `;
