@@ -7,6 +7,7 @@ shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT + '/img')
 for f in ['app.js', 'app.css', 'units.js', 'sync.js', 'tags.js', 'store.js', 'guide.js', 'support.js', 'settings.js']: shutil.copy(os.path.join(EXT, f), OUT)
 shutil.copytree(os.path.join(EXT, 'fonts'), OUT + '/fonts')
 for f in ['hand.png', 'icon16.png', 'icon32.png']: shutil.copy(os.path.join(EXT, 'img', f), OUT + '/img')
+shutil.copytree(os.path.join(EXT, 'img', 'themes'), OUT + '/img/themes')
 for f in os.listdir(SRC): shutil.copy(os.path.join(SRC, f), OUT)
 # Full-bleed home-screen icons (iOS rounds the corners itself).
 hand = Image.open(os.path.join(EXT, 'img', 'hand.png')).convert('RGBA')

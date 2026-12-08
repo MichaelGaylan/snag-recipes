@@ -2,32 +2,71 @@
 // opening another closes the one that was open. Themes are saved on this install only.
 (() => {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const THEME_KEY = 'snag.theme';
+  const THEME_KEY = 'snag.theme', SEE_KEY = 'snag.themeSee';
 
-  // Each theme sets the app's colour variables (see :root in app.css). "classic" is the look Snag has always had.
-  // To add a theme: add an entry with an id, a name and the variables it changes. Anything left out keeps the classic colour.
-  const THEMES = [
-    { id: 'classic', name: 'Snag Classic', note: 'Sunny yellow, bubblegum pink, ink blue.', vars: {} },
-  ];
-  const CLASSIC = { '--sun': '#ffd23f', '--pink': '#ff3d8b', '--paper': '#fff8e6', '--ink': '#1d1736', '--blue': '#2b59ff', '--card': '#ffffff' };
+  // A theme is a set of colour variables (see :root in app.css) and, for picture themes, a background picture.
+  // "classic" is the look Snag has always had. Picture themes are Gaylan's food scenes (img/themes/), grouped by category;
+  // "page" is the picture's own soft colour, which shows through as the picture is made more see-through.
+  const CLASSIC = { '--sun': '#ffd23f', '--pink': '#ff3d8b', '--paper': '#fff8e6', '--ink': '#1d1736', '--blue': '#2b59ff', '--card': '#ffffff', '--page': '#ffd23f' };
+  const PICS = [["latte", "Coffee & bakery", "Latte", "#ecd7c0"],
+    ["croissants", "Coffee & bakery", "Croissants", "#f7e5c9"],
+    ["fresh-bread", "Coffee & bakery", "Fresh bread", "#f1dcbf"],
+    ["donuts", "Coffee & bakery", "Donuts", "#f8dce3"],
+    ["lemons", "Fruit", "Lemons", "#f5efc4"],
+    ["strawberries", "Fruit", "Strawberries", "#f8dadc"],
+    ["watermelon", "Fruit", "Watermelon", "#efe0d2"],
+    ["cherries", "Fruit", "Cherries", "#f5dade"],
+    ["pizza", "Italian", "Pizza", "#f6dac2"],
+    ["spaghetti", "Italian", "Spaghetti", "#f6e6c8"],
+    ["tomatoes-basil", "Italian", "Tomatoes & basil", "#f0dcca"],
+    ["olive-oil", "Italian", "Olive oil", "#edecce"],
+    ["burger", "Grill & BBQ", "Burger", "#f5d5b8"],
+    ["on-the-grill", "Grill & BBQ", "On the grill", "#efd9ce"],
+    ["hot-dog", "Grill & BBQ", "Hot dog", "#f7e0bc"],
+    ["corn-on-the-cob", "Grill & BBQ", "Corn on the cob", "#f3ebc2"],
+    ["cupcake", "Sweets", "Cupcake", "#f6dbe6"],
+    ["ice-cream", "Sweets", "Ice cream", "#efe5e6"],
+    ["layer-cake", "Sweets", "Layer cake", "#f6e1d5"],
+    ["macarons", "Sweets", "Macarons", "#ece0f3"]];
+  const THEMES = [{ id: 'classic', cat: 'Snag Classic', name: 'Snag Classic', vars: {} }].concat(PICS.map(([id, cat, name, page]) => ({
+    id, cat, name, img: 'img/themes/' + id + '.jpg', page,
+    vars: { '--page': page, '--paper': 'rgba(255, 248, 230, .86)', '--card': 'rgba(255, 255, 255, .92)' },
+  })));
+  const CATS = [...new Set(THEMES.map(t => t.cat))];
   const colours = (t) => ({ ...CLASSIC, ...t.vars });
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  function current() {
-    let id = null; try { id = localStorage.getItem(THEME_KEY); } catch (e) {}
-    return THEMES.find(t => t.id === id) || THEMES[0];
+  function current() { const id = store(THEME_KEY); return THEMES.find(t => t.id === id) || THEMES[0]; }
+  // How see-through the picture is: 0 = the full picture, 100 = only its soft colour.
+  function seeThrough() { const n = parseInt(store(SEE_KEY), 10); return isFinite(n) ? Math.max(0, Math.min(100, n)) : 0; }
+
+  // The picture sits on its own layer behind the whole app.
+  let layer = null;
+  function bgLayer() {
+    if (!layer) { layer = document.createElement('div'); layer.id = 'themebg'; layer.setAttribute('aria-hidden', 'true'); document.body.prepend(layer); }
+    return layer;
   }
-  // Runs as soon as this file loads, before the app draws anything, so there is no flash of the wrong colours.
+  // Runs as soon as this file loads, before the app draws anything, so there is no flash of the wrong look.
   function apply(t) {
     const root = document.documentElement;
     for (const k of Object.keys(CLASSIC)) root.style.removeProperty(k);
     for (const [k, v] of Object.entries(t.vars)) root.style.setProperty(k, v);
     root.dataset.theme = t.id;
+    root.classList.toggle('picture-theme', !!t.img);
+    const l = bgLayer();
+    l.style.backgroundImage = t.img ? `url("${t.img}")` : '';
+    if (t.img) l.style.setProperty('--themeimg', `url("${t.img}")`); else l.style.removeProperty('--themeimg');
+    setSee(seeThrough());
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', colours(t)['--sun']);
+    if (meta) meta.setAttribute('content', colours(t)['--page']);
+  }
+  function setSee(n, save) {
+    bgLayer().style.opacity = String(1 - n / 100);
+    if (save) store(SEE_KEY, String(n));
   }
   function choose(id) {
     const t = THEMES.find(x => x.id === id) || THEMES[0];
-    try { localStorage.setItem(THEME_KEY, t.id); } catch (e) {}
+    store(THEME_KEY, t.id);
     apply(t);
     return t;
   }
@@ -78,17 +117,59 @@
     });
   }
 
+  // Themes: the theme in use and the see-through slider, then category tabs. The tabs start closed; tapping one deals
+  // its pictures down like cards. Tapping a picture (or the open tab again, or another tab) closes the tab.
+  const thumb = (t) => t.img ? `<span class="tpic" style="background-image:url('${t.img}')"></span>`
+    : `<span class="tpic classic"><span style="background:${CLASSIC['--pink']}"></span><span style="background:${CLASSIC['--paper']}"></span><span style="background:${CLASSIC['--ink']}"></span><span style="background:${CLASSIC['--blue']}"></span></span>`;
+  function nowHtml() {
+    const t = current();
+    return `${thumb(t)}<span><span class="hint">In use</span><span class="tname">${esc(t.name)}</span>${t.img ? `<span class="hint">${esc(t.cat)}</span>` : ''}</span>`;
+  }
   function themesHtml() {
-    const now = current().id;
-    return `<div class="themes" role="radiogroup" aria-label="Theme">${THEMES.map(t => {
-      const c = colours(t);
-      return `<button type="button" class="theme" role="radio" aria-checked="${t.id === now}" data-theme="${esc(t.id)}">
-        <span class="tprev" style="background:${c['--sun']}"><span style="background:${c['--pink']}"></span><span style="background:${c['--paper']}"></span><span style="background:${c['--ink']}"></span><span style="background:${c['--blue']}"></span></span>
-        <span class="tname">${esc(t.name)}</span><span class="hint">${esc(t.note || '')}</span>
-        <span class="tick" aria-hidden="true">✓ In use</span>
-      </button>`;
+    const see = seeThrough(), t = current();
+    return `<div class="tnow" id="tnow">${nowHtml()}</div>
+    <label class="tsee" ${t.img ? '' : 'hidden'} id="tsee">
+      <span class="tsee-top"><b>See-through</b><output id="tsee-out">${see}%</output></span>
+      <input type="range" id="tsee-in" min="0" max="100" step="5" value="${see}" aria-label="How see-through the theme picture is">
+      <span class="tsee-ends hint"><span>Full picture</span><span>Just a tint</span></span>
+    </label>
+    <div class="ttabs" role="group" aria-label="Theme groups">${CATS.map(c => {
+      const first = THEMES.find(x => x.cat === c);
+      return `<button type="button" class="ttab" data-tcat="${esc(c)}" aria-expanded="false">${thumb(first)}<span>${esc(c)}</span></button>`;
     }).join('')}</div>
-    <p class="hint">${THEMES.length > 1 ? 'Tap a theme to use it. It changes Snag on ' : 'More themes are on the way. Your choice is kept on '}${cfg.web ? 'this device' : 'this computer'}.</p>`;
+    <div class="tdeal" id="tdeal" hidden></div>
+    <p class="hint">Your theme is kept on ${cfg.web ? 'this device' : 'this computer'}.</p>`;
+  }
+  function wireThemes(scope) {
+    const deal = scope.querySelector('#tdeal'), tabs = [...scope.querySelectorAll('[data-tcat]')];
+    let open = null;
+    const close = () => {
+      open = null; tabs.forEach(b => b.setAttribute('aria-expanded', 'false'));
+      if (deal.hidden) return;
+      deal.classList.add('away');
+      setTimeout(() => { if (!open) { deal.hidden = true; deal.innerHTML = ''; deal.classList.remove('away'); } }, 260);
+    };
+    tabs.forEach(b => b.onclick = () => {
+      const c = b.dataset.tcat;
+      if (open === c) return close();
+      open = c; tabs.forEach(x => x.setAttribute('aria-expanded', String(x === b)));
+      const now = current().id;
+      deal.classList.remove('away');
+      deal.innerHTML = `<div class="tcards">${THEMES.filter(t => t.cat === c).map((t, i) => `
+        <button type="button" class="tcard" data-theme="${esc(t.id)}" aria-pressed="${t.id === now}" style="--i:${i}">
+          ${t.img ? `<span class="tcimg" style="background-image:url('${t.img}')"></span>` : thumb(t)}
+          <span class="tcname">${esc(t.name)}</span>${t.id === now ? '<span class="tcuse">✓ In use</span>' : ''}</button>`).join('')}</div>`;
+      deal.hidden = false;
+      deal.querySelectorAll('[data-theme]').forEach(card => card.onclick = () => {
+        const t = choose(card.dataset.theme);
+        const n = scope.querySelector('#tnow'); n.innerHTML = nowHtml(); n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
+        scope.querySelector('#tsee').hidden = !t.img;
+        close();
+      });
+    });
+    const inp = scope.querySelector('#tsee-in'), out = scope.querySelector('#tsee-out');
+    inp.oninput = () => { out.textContent = inp.value + '%'; setSee(+inp.value); };
+    inp.onchange = () => setSee(+inp.value, true);
   }
 
   let cfg = { version: '', build: '', whatsNew: '', web: false, report: null };
@@ -112,20 +193,17 @@
       <div class="bar"><a class="round" href="#" aria-label="Back to Sticker Book"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3 L5 9 L11 15" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
       <h1>Settings</h1>
       <div class="folds top">
-        ${fold('themes', 'Themes', 'Colours for Snag', themesHtml())}
+        ${fold('themes', 'Themes', 'Pictures and colours for Snag', themesHtml())}
         ${fold('help', 'Help', 'How to use Snag', help)}
         ${fold('problem', 'Report a problem', 'and My tickets', problem)}
         ${fold('about', 'About Snag', 'Version ' + cfg.version, about)}
       </div>
     </div>`;
     wireFolds(app);
-    app.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => {
-      choose(b.dataset.theme);
-      app.querySelectorAll('[data-theme]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
-    });
+    wireThemes(app);
     if (window.SnagSupport && window.SnagSupport.paint) window.SnagSupport.paint();
     const r = app.querySelector('#st-report'); if (r) r.onclick = () => (cfg.report ? cfg.report() : (location.hash = 'report'));
   }
 
-  window.SnagSettings = { init, render, isRoute, THEMES, choose, current };
+  window.SnagSettings = { init, render, isRoute, THEMES, choose, current, seeThrough };
 })();

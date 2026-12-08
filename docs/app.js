@@ -1,8 +1,8 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.8.0';
-  const BUILD = '2026.12.08-2';
-  const WHATS_NEW = 'New Settings page (the gear at the top): Themes, Help, Report a problem and About.';
+  const VERSION = '0.9.0';
+  const BUILD = '2026.12.08-3';
+  const WHATS_NEW = 'Picture themes: 20 food scenes in Settings › Themes, with a See-through slider.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;

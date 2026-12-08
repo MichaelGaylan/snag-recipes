@@ -1,4 +1,4 @@
-// Settings page (RCP-027): folds start closed, open one at a time, theme choice is kept. Serve web/dist (or docs/) on 8766 first.
+// Settings page (RCP-027, RCP-029): folds start closed, open one at a time, theme choice is kept. Serve web/dist (or docs/) on 8766 first.
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const OUT = process.argv[2] || __dirname + '/shots'; fs.mkdirSync(OUT, { recursive: true });
@@ -18,7 +18,31 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('ok -'
     await page.screenshot({ path: `${OUT}/${name}-2-settings.png` });
     await page.click('#foldbtn-themes'); await page.waitForTimeout(300);
     ok(JSON.stringify(await open()) === '["themes"]', name + ': Themes opens');
+    ok(await page.locator('[data-tcat]').count() === 6, name + ': 6 theme tabs (Classic + 5 food groups)');
+    ok(await page.locator('#tdeal').isHidden(), name + ': theme tabs start closed');
     await page.screenshot({ path: `${OUT}/${name}-3-themes.png` });
+    await page.click('[data-tcat="Italian"]'); await page.waitForTimeout(1000);
+    ok(await page.locator('#tdeal .tcard').count() === 4, name + ': Italian deals 4 picture cards');
+    await page.locator('#tdeal').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${OUT}/${name}-3b-italian.png` });
+    await page.click('[data-tcat="Sweets"]'); await page.waitForTimeout(900);
+    ok(await page.locator('[data-tcat="Italian"]').getAttribute('aria-expanded') === 'false' && (await page.locator('#tdeal .tcard').allTextContents()).join().includes('Macarons'), name + ': opening Sweets closes Italian');
+    await page.click('[data-tcat="Sweets"]'); await page.waitForTimeout(500);
+    ok(await page.locator('#tdeal').isHidden(), name + ': tapping the open tab closes it');
+    await page.click('[data-tcat="Italian"]'); await page.waitForTimeout(900);
+    await page.click('[data-theme="pizza"]'); await page.waitForTimeout(600);
+    ok(await page.locator('#tdeal').isHidden(), name + ': tapping a picture closes the tab');
+    ok((await page.evaluate(() => getComputedStyle(document.getElementById('themebg')).backgroundImage)).includes('pizza.jpg'), name + ': Pizza picture is the background');
+    ok(await page.locator('#tsee').isVisible(), name + ': see-through slider shows');
+    await page.screenshot({ path: `${OUT}/${name}-3c-pizza.png` });
+    await page.locator('#tsee-in').fill('60'); await page.waitForTimeout(300);
+    ok(Math.abs(await page.evaluate(() => +getComputedStyle(document.getElementById('themebg')).opacity) - 0.4) < 0.01, name + ': slider at 60% makes the picture 40% strong');
+    await page.goto('http://localhost:8766/'); await page.waitForTimeout(700);
+    ok(await page.evaluate(() => localStorage.getItem('snag.theme') === 'pizza' && localStorage.getItem('snag.themeSee') === '60'), name + ': theme and slider kept after reopening');
+    await page.screenshot({ path: `${OUT}/${name}-3d-book-60.png` });
+    await page.evaluate(() => { localStorage.setItem('snag.themeSee', '0'); }); await page.reload(); await page.waitForTimeout(700);
+    await page.screenshot({ path: `${OUT}/${name}-3e-book-0.png` });
+    await page.goto('http://localhost:8766/#settings'); await page.waitForTimeout(400);
     await page.click('#foldbtn-help'); await page.waitForTimeout(300);
     ok(JSON.stringify(await open()) === '["help"]', name + ': opening Help closes Themes');
     const topics = await page.locator('[data-fold="help"] .fold.sub').count();
@@ -31,20 +55,19 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('ok -'
     await page.screenshot({ path: `${OUT}/${name}-4-help.png` });
     await page.click('#foldbtn-about'); await page.waitForTimeout(300);
     ok(JSON.stringify(await open()) === '["about"]', name + ': About opens, Help closes');
-    ok((await page.textContent('[data-fold="about"]')).includes('0.8.0'), name + ': About shows the version');
+    ok((await page.textContent('[data-fold="about"]')).includes('0.9.0'), name + ': About shows the version');
     await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}/${name}-5-about.png` });
     await page.click('#foldbtn-about'); await page.waitForTimeout(200);
     ok((await open()).length === 0, name + ': tapping an open section closes it');
     await page.click('#foldbtn-problem'); await page.click('#st-report'); await page.waitForTimeout(300);
     ok(page.url().endsWith('#report'), name + ': Report a problem opens the report form');
-    // Theme choice is kept: pick a test theme, reload, still applied.
+    // Back to Snag Classic.
     await page.goto('http://localhost:8766/#settings'); await page.waitForTimeout(300);
-    await page.evaluate(() => { window.SnagSettings.THEMES.push({ id: 'test', name: 'Test', vars: { '--sun': 'rgb(1, 2, 3)' } }); });
-    await page.evaluate(() => window.SnagSettings.choose('test'));
-    ok(await page.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgb(1, 2, 3)', name + ': choosing a theme recolours the app');
-    await page.reload(); await page.waitForTimeout(300);
-    ok(await page.evaluate(() => localStorage.getItem('snag.theme')) === 'test', name + ': theme choice saved on this install');
+    await page.click('#foldbtn-themes'); await page.click('[data-tcat="Snag Classic"]'); await page.waitForTimeout(800);
+    await page.click('[data-theme="classic"]'); await page.waitForTimeout(400);
+    ok(await page.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgb(255, 210, 63)' && await page.locator('#tsee').isHidden(), name + ': Snag Classic brings back the yellow look');
+    await page.evaluate(() => localStorage.setItem('snag.theme', 'nope')); await page.reload(); await page.waitForTimeout(300);
     ok(await page.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgb(255, 210, 63)', name + ': an unknown saved theme falls back to Snag Classic');
     ok(!errors.length, name + ': no page errors ' + errors.join(' | '));
     await ctx.close();
