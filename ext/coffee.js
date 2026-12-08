@@ -7,7 +7,7 @@
 // - Every counter stays on this device (localStorage). Nothing is tracked or sent anywhere.
 (() => {
   // Gaylan's Square payment link. Every donate button opens it in a new tab.
-  const DONATE_URL = 'https://square.link/u/SNAG-COFFEE-PLACEHOLDER';
+  const DONATE_URL = 'https://square.link/u/vi8tpknC';
   const KEY = 'snag.coffee';
   const DAY = 864e5;
   const RULES = { waitDays: 3, waitOpens: 5, everyDays: 14, afterDonateDays: 90 };
