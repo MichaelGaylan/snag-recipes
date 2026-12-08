@@ -32,7 +32,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('ok -'
     await page.click('[data-tcat="Italian"]'); await page.waitForTimeout(900);
     await page.click('[data-theme="pizza"]'); await page.waitForTimeout(600);
     ok(await page.locator('#tdeal').isHidden(), name + ': tapping a picture closes the tab');
-    ok((await page.evaluate(() => getComputedStyle(document.getElementById('themebg')).backgroundImage)).includes('pizza.jpg'), name + ': Pizza picture is the background');
+    ok((await page.evaluate(() => getComputedStyle(document.getElementById('themebg')).backgroundImage)).includes(name === 'laptop' ? 'themes/wide/pizza.jpg' : 'themes/pizza.jpg'), name + ': ' + (name === 'laptop' ? 'widened' : 'phone') + ' Pizza picture fills the screen');
     ok(await page.locator('#tsee').isVisible(), name + ': see-through slider shows');
     await page.screenshot({ path: `${OUT}/${name}-3c-pizza.png` });
     await page.locator('#tsee-in').fill('60'); await page.waitForTimeout(300);
@@ -64,7 +64,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('ok -'
     await page.screenshot({ path: `${OUT}/${name}-4b-share.png` });
     await page.click('#foldbtn-about'); await page.waitForTimeout(300);
     ok(JSON.stringify(await open()) === '["about"]', name + ': About opens, Help closes');
-    ok((await page.textContent('[data-fold="about"]')).includes('0.9.1'), name + ': About shows the version');
+    ok((await page.textContent('[data-fold="about"]')).includes('0.9.2'), name + ': About shows the version');
     await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}/${name}-5-about.png` });
     await page.click('#foldbtn-about'); await page.waitForTimeout(200);

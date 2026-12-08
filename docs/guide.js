@@ -76,7 +76,7 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
 - **Themes:** at the top is the theme in use. Below it are tabs: Snag Classic (yellow, pink and ink
   blue, the original look), Coffee & bakery, Fruit, Italian, Grill & BBQ and Sweets. The tabs start
   closed. Tap one and its food pictures slide down like cards; tap a picture to use it as Snag's
-  background (the tab then closes). Tap the open tab again to close it; tapping another tab
+  full-screen background on the phone and the laptop (the tab then closes). Tap the open tab again to close it; tapping another tab
   closes the open one and opens the new one.
 - **See-through slider** (shown with a picture theme): slide right to make the picture more
   see-through, down to just a soft tint of its colour; slide left for the full picture.
