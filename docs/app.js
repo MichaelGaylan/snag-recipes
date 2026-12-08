@@ -1,8 +1,8 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.7.1';
-  const BUILD = '2026.12.08-1';
-  const WHATS_NEW = 'When Snag support replies to your ticket, Snag shows it when you open it, and can send you an alert.';
+  const VERSION = '0.8.0';
+  const BUILD = '2026.12.08-2';
+  const WHATS_NEW = 'New Settings page (the gear at the top): Themes, Help, Report a problem and About.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;
@@ -109,7 +109,8 @@
   window.addEventListener('hashchange', () => (WEB && /^#(add=|nothing)/.test(location.hash) ? start() : render()));
 
   const HELP = window.SnagSupport;
-  const onLibrary = () => !route() && !/^#(setup|paste)$/.test(location.hash) && !HELP.isRoute(location.hash);
+  const SETTINGS = window.SnagSettings;
+  const onLibrary = () => !route() && !/^#(setup|paste)$/.test(location.hash) && !HELP.isRoute(location.hash) && !SETTINGS.isRoute(location.hash);
   function route() {
     const m = location.hash.match(/^#r=(.+)$/);
     return m ? decodeURIComponent(m[1]) : null;
@@ -171,6 +172,7 @@
           <div class="count">${recipes.length} snagged · ${shinyCount} shiny · ${weekCount} new this week</div></div>
         <label class="search"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" stroke="#1d1736" stroke-width="2.5" fill="none"/><path d="M13 13l5 5" stroke="#1d1736" stroke-width="2.5" stroke-linecap="round"/></svg>
           <input id="q" type="search" placeholder="Search recipes or ingredients" aria-label="Search recipes or ingredients" value="${esc(query)}"></label>
+        <a class="gear" href="#settings" aria-label="Settings" title="Settings"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg><span>Settings</span></a>
       </div>
       <div data-help-alert hidden></div>
       <div class="chips" role="group" aria-label="Sort">
@@ -181,7 +183,7 @@
       ${syncBox()}
       <div class="foot">
         <span>Version ${VERSION} · build ${BUILD} · What's new: ${esc(WHATS_NEW)}</span>
-        <span class="btns"><button class="ghost" id="report">Report a problem</button><button class="ghost" id="mytickets">My tickets <span class="tk-badge" hidden></span></button>${WEB ? '<a class="ghost" href="#setup">Set up Snag on your phone</a>' : ''}<button class="ghost" id="export">Back up recipes</button><label class="ghost" style="cursor:pointer">Restore backup<input id="import" type="file" accept="application/json,.json" hidden></label></span>
+        <span class="btns"><a class="ghost" href="#settings">Settings</a><button class="ghost" id="report">Report a problem</button><button class="ghost" id="mytickets">My tickets <span class="tk-badge" hidden></span></button>${WEB ? '<a class="ghost" href="#setup">Set up Snag on your phone</a>' : ''}<button class="ghost" id="export">Back up recipes</button><label class="ghost" style="cursor:pointer">Restore backup<input id="import" type="file" accept="application/json,.json" hidden></label></span>
       </div>
     </div>`;
 
@@ -510,6 +512,7 @@
 
   function render() {
     if (HELP.isRoute(location.hash)) { lastRecipe = null; hidePop(); return HELP.render(app, toast); }
+    if (SETTINGS.isRoute(location.hash)) { lastRecipe = null; hidePop(); return SETTINGS.render(app); }
     if (WEB && /^#(setup|paste)$/.test(location.hash)) hidePop();
     if (WEB && location.hash === '#setup') { lastRecipe = null; return WEB.renderSetup(app, toast); }
     if (WEB && location.hash === '#paste') { lastRecipe = null; return WEB.renderPaste(app, toast); }
@@ -530,6 +533,7 @@
   async function start() {
     const msg = WEB ? await WEB.boot() : null;
     HELP.init({ version: VERSION, build: BUILD, web: !!WEB });
+    SETTINGS.init({ version: VERSION, build: BUILD, whatsNew: WHATS_NEW, web: !!WEB, report: () => HELP.open({ screen: 'Settings' }) });
     await load(); render();
     if (WEB) WEB.afterRender(msg, toast);
     if (dropbox && !(msg && msg.synced)) runSync();
