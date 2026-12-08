@@ -74,6 +74,14 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
   your name and your email (replies are emailed to you too), and tap Send.
 - You get a ticket number like SUP-0012. My tickets shows your tickets, their replies, and lets you
   reply, close a ticket when it is fixed, or reopen it.
+- When Snag support replies, Snag shows it the next time you open it: a "Snag support replied"
+  banner at the top of the Sticker Book with a "See the reply" button, a pink number on the My tickets
+  button, and "New reply" on that ticket in My tickets. On the laptop the number also shows on Snag's
+  icon to the right of the address bar.
+- Reply alerts when Snag is closed: in My tickets (or after sending a report) tap "Turn on reply
+  alerts", then Allow. Tapping the alert opens the reply. On iPhone and iPad this only works once Snag
+  is added to the Home Screen (iOS 16.4 or later). "Turn off" stops them. If alerts were blocked,
+  allow notifications for Snag in the phone's Settings (or Chrome's site settings) and try again.
 - My tickets belong to this device and browser. Clearing the browser's data starts a fresh list;
   replies still arrive by email if you gave one.
 

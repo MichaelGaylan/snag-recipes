@@ -1,5 +1,5 @@
 // Snag phone app: works offline with the last copy it saw, and picks up updates when online.
-const CACHE = 'snag-2026.12.07-4';
+const CACHE = 'snag-2026.12.08-1';
 const KEEP = [CACHE, 'snag-share'];
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
@@ -22,4 +22,19 @@ self.addEventListener('fetch', (e) => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return res;
   }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./'))));
+});
+// Reply alerts (RCP-026): the support desk pushes "Reply to SUP-0012" when Snag support answers a ticket.
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) {}
+  e.waitUntil(self.registration.showNotification('Snag support replied', { body: d.no ? `Tap to see the reply to ${d.no}.` : 'Tap to see the reply.', tag: d.no || 'snag-reply', icon: 'img/icon192.png', badge: 'img/icon192.png', data: d }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const no = (e.notification.data && e.notification.data.no) || '';
+  const url = new URL('./' + (no ? '#ticket=' + encodeURIComponent(no) : '#tickets'), self.registration.scope).href;
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const w = list.find(c => c.url.startsWith(self.registration.scope));
+    if (w) return w.navigate(url).then(c => (c || w).focus()).catch(() => w.focus());
+    return clients.openWindow(url);
+  }));
 });

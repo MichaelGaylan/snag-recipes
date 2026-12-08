@@ -4,7 +4,7 @@
 (() => {
   const DESK = 'https://tipline-relay.michaelgaylan.workers.dev/support/';
   const APP = 'snag';
-  const KEY = 'support.deviceKey', ME = 'support.me', GUIDE_SENT = 'support.guideSent';
+  const KEY = 'support.deviceKey', ME = 'support.me', GUIDE_SENT = 'support.guideSent', SEEN = 'support.seen', PUSH = 'support.push';
   const SHOT_MAX = 900000; // the desk's limit for one screenshot data URL
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let cfg = { version: '', build: '', web: false };
@@ -85,7 +85,111 @@
     catch (e) { /* try again next start */ }
   }
 
-  function init(c) { cfg = { ...cfg, ...c }; setTimeout(sendGuide, 3000); }
+  // ---------- Reply alerts (RCP-026) ----------
+  // A ticket has a new reply when it has more messages than this install last saw, and the newest isn't the person's own.
+  let unread = [], lastCheck = 0;
+  async function markSeen(t) {
+    if (!t || !t.no) return;
+    const seen = (await get(SEEN)) || {};
+    seen[t.no] = (t.msgs || []).length || t.count || 0;
+    await put(SEEN, seen);
+    if (unread.some(u => u.no === t.no)) { unread = unread.filter(u => u.no !== t.no); paint(); }
+  }
+  function unreadOf(tickets, seen) {
+    return tickets.filter(t => t.status !== 'closed' && t.last && t.last !== 'person' && (t.count || 0) > (seen[t.no] || 0));
+  }
+  // Ask the desk for this install's tickets. Only installs that have sent a ticket ask, and at most once a minute.
+  async function checkReplies(force) {
+    if (!force && Date.now() - lastCheck < 60e3) return unread;
+    if (!(await get(KEY))) return unread;
+    lastCheck = Date.now();
+    try {
+      const { tickets = [] } = await call('list', {});
+      unread = unreadOf(tickets, (await get(SEEN)) || {});
+      paint();
+    } catch (e) { /* offline: keep what we had */ }
+    return unread;
+  }
+  // Fill in every alert spot on screen: the banner, the badge on My tickets, the app icon badge.
+  function paint() {
+    const n = unread.length;
+    document.querySelectorAll('.tk-badge').forEach(b => { b.textContent = n; b.hidden = !n; });
+    document.querySelectorAll('[data-help-alert]').forEach(el => { el.innerHTML = bannerHtml(); el.hidden = !n; });
+    document.title = document.title.replace(/^\(\d+\) /, '') ;
+    if (n) document.title = `(${n}) ` + document.title;
+    try {
+      if (!cfg.web && chrome.action) { chrome.action.setBadgeText({ text: n ? String(n) : '' }); chrome.action.setBadgeBackgroundColor({ color: '#ff3d8b' }); }
+      else if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge();
+    } catch (e) {}
+  }
+  function bannerHtml() {
+    if (!unread.length) return '';
+    const one = unread.length === 1 ? unread[0] : null;
+    return `<div class="replied" role="status"><span class="bell" aria-hidden="true">💬</span>
+      <span>${one ? `Snag support replied to your ticket <b>${esc(one.no)}</b>` : `You have <b>${unread.length} new replies</b> from Snag support`}</span>
+      <a class="cta small" href="${one ? '#ticket=' + encodeURIComponent(one.no) : '#tickets'}">${one ? 'See the reply' : 'My tickets'}</a></div>`;
+  }
+  const unreadCount = () => unread.length;
+  const isUnread = (no) => unread.some(u => u.no === no);
+
+  // ---------- Reply alerts on this device, even when Snag is closed (web push, TPL-149) ----------
+  const pushable = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const iosTab = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
+  function b64u(s) { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+  async function pushOn() {
+    if (!pushable()) return false;
+    try { const reg = await navigator.serviceWorker.ready; return !!(await reg.pushManager.getSubscription()) && !!(await get(PUSH)); } catch (e) { return false; }
+  }
+  async function turnPushOn() {
+    const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (perm !== 'granted') throw new DeskError(cfg.web ? 'Alerts are blocked for Snag. Allow notifications for Snag in your phone’s Settings, then try again.' : 'Alerts are blocked. Allow notifications for Snag in Chrome’s settings, then try again.', 0);
+    const { key } = await call('push', {});
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) }); }
+      catch (e) { throw new DeskError('This browser couldn’t turn on alerts. Snag will still show new replies when you open it.', 0); }
+    }
+    await call('push', { subscription: sub.toJSON() });
+    await put(PUSH, true);
+  }
+  async function turnPushOff() {
+    try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
+    await put(PUSH, false);
+    await call('push', { off: true });
+  }
+  async function pushBox(el, toast) {
+    if (!el) return;
+    if (!pushable()) {
+      el.innerHTML = iosTab() ? '<p class="hint">On iPhone and iPad, add Snag to your Home Screen to get an alert when we reply. Until then, new replies show here when you open Snag.</p>' : '';
+      return;
+    }
+    const on = await pushOn();
+    el.innerHTML = on
+      ? `<p class="alerts-on"><span aria-hidden="true">🔔</span> Reply alerts are on for this ${cfg.web ? 'device' : 'computer'}. <button class="linkbtn" id="push-off">Turn off</button></p>`
+      : `<div class="alerts"><span><b>Get an alert when we reply</b><br><span class="hint">Even when Snag is closed. ${cfg.web ? 'Your phone will ask to allow notifications: tap Allow.' : ''}</span></span><button class="db-btn" id="push-on">Turn on reply alerts</button></div>`;
+    const b = el.querySelector('#push-on, #push-off');
+    b.onclick = async () => {
+      b.disabled = true;
+      try { if (on) { await turnPushOff(); toast('Reply alerts are off.'); } else { await turnPushOn(); toast('Reply alerts are on.'); } }
+      catch (x) { toast(x.message); }
+      pushBox(el, toast);
+    };
+  }
+  // A subscription can change on its own; tell the desk again so alerts keep coming.
+  async function refreshPush() {
+    if (!pushable() || !(await get(PUSH))) return;
+    try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await call('push', { subscription: sub.toJSON() }); } catch (e) {}
+  }
+
+  function init(c) {
+    cfg = { ...cfg, ...c };
+    setTimeout(sendGuide, 3000);
+    setTimeout(() => { checkReplies(true); refreshPush(); }, 600);
+    // Check again when Snag comes back to the front, and every few minutes while it's open.
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkReplies(); });
+    setInterval(() => { if (document.visibilityState === 'visible') checkReplies(); }, 5 * 60e3);
+  }
 
   // ---------- Screens ----------
   const BACK = '<a class="round" href="#" aria-label="Back to Sticker Book"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3 L5 9 L11 15" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>';
@@ -100,10 +204,11 @@
     document.body.style.background = '';
     window.scrollTo(0, 0);
     const h = location.hash;
-    if (h === '#report') return renderReport(app, toast);
-    if (h === '#tickets') return renderTickets(app, toast);
+    if (h === '#report') renderReport(app, toast);
+    else if (h === '#tickets') renderTickets(app, toast);
     const m = h.match(/^#ticket=(.+)$/);
-    if (m) return renderTicket(app, toast, decodeURIComponent(m[1]));
+    if (m) renderTicket(app, toast, decodeURIComponent(m[1]));
+    setTimeout(paint);
   }
 
   async function renderReport(app, toast) {
@@ -155,8 +260,9 @@
       if (shot) body.shot = shot;
       try {
         const { ticket } = await call('create', body);
+        await markSeen(ticket);
         from = { screen: 'Sticker Book' };
-        renderSent(app, ticket);
+        renderSent(app, ticket, toast);
       } catch (x) {
         err.textContent = x.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Send';
       }
@@ -164,7 +270,7 @@
     app.querySelector('#rp-text').focus();
   }
 
-  function renderSent(app, t) {
+  function renderSent(app, t, toast) {
     const ai = (t.msgs || []).find(m => m.from === 'assistant');
     app.innerHTML = `<div class="wrapper help">
       <div class="bar">${BACK}</div>
@@ -172,21 +278,25 @@
       <div class="card"><p class="lead">Your ticket number is <span class="ticketno">${esc(t.no)}</span></p>
         ${ai ? `<h2>A first answer</h2><div class="msg assistant">${esc(ai.text)}</div><p class="hint">Still stuck? Open the ticket and reply, and a person will take a look.</p>`
              : '<p>A person will read it and reply here' + (t.by && t.by.email ? ' and by email' : '') + '. Look in <b>My tickets</b>.</p>'}
+        <div id="pushbox"></div>
         <div class="row"><a class="ghost" href="#ticket=${encodeURIComponent(t.no)}">Open ticket</a><a class="ghost" href="#tickets">My tickets</a><a class="cta small" href="#">Back to Sticker Book</a></div>
       </div></div>`;
+    pushBox(app.querySelector('#pushbox'), toast);
   }
 
-  async function renderTickets(app) {
+  async function renderTickets(app, toast) {
     document.title = 'My tickets · Snag';
     app.innerHTML = `<div class="wrapper help">
       <div class="bar">${BACK}<a class="ghost" href="#report">Report a problem</a></div>
-      <h1>My tickets</h1><div id="tk-list" class="card"><p class="hint">Loading…</p></div></div>`;
+      <h1>My tickets</h1><div id="tk-list" class="card"><p class="hint">Loading…</p></div><div id="pushbox" class="card pushcard"></div></div>`;
+    pushBox(app.querySelector('#pushbox'), toast);
     const box = app.querySelector('#tk-list');
     try {
       const { tickets = [] } = await call('list', {});
       if (location.hash !== '#tickets') return;
+      unread = unreadOf(tickets, (await get(SEEN)) || {}); lastCheck = Date.now(); paint();
       box.innerHTML = tickets.length ? `<ul class="tickets">${tickets.map(t => `<li><a href="#ticket=${encodeURIComponent(t.no)}">
-          <span class="ticketno">${esc(t.no)}</span><span class="subj">${esc(t.subject)}</span>
+          <span class="ticketno">${esc(t.no)}</span><span class="subj">${isUnread(t.no) ? '<span class="newdot">New reply</span> ' : ''}${esc(t.subject)}</span>
           <span class="st st-${esc(t.status)}">${esc(t.statusLabel || STATUS[t.status] || t.status)}</span><span class="hint">${esc(when(t.upd || t.at))}</span></a></li>`).join('')}</ul>`
         : '<p>No tickets yet. If something goes wrong, tap <b>Report a problem</b>.</p>';
     } catch (x) { box.innerHTML = `<p class="err">${esc(x.message)}</p>`; }
@@ -199,8 +309,9 @@
       <h1>${esc(no)}</h1><div id="tk" class="card"><p class="hint">Loading…</p></div></div>`;
     const box = app.querySelector('#tk');
     let t;
-    try { t = (await call('get', { no })).ticket; } catch (x) { box.innerHTML = `<p class="err">${esc(x.message)}</p>`; return; }
+    try { t = (await call('get', { no })).ticket; markSeen(t); } catch (x) { box.innerHTML = `<p class="err">${esc(x.message)}</p>`; return; }
     const draw = () => {
+      markSeen(t);
       const closed = t.status === 'closed';
       box.innerHTML = `<p><span class="st st-${esc(t.status)}">${esc(t.statusLabel || STATUS[t.status] || t.status)}</span> <span class="hint">Sent ${esc(when(t.at))}</span></p>
         <div class="msgs">${(t.msgs || []).map(m => `<div class="msg ${esc(m.from)}"><div class="who">${esc(m.from === 'person' ? 'You' : m.from === 'note' ? 'Note' : m.name || 'Snag support')} · ${esc(when(m.at))}</div>${esc(m.text)}
@@ -229,5 +340,5 @@
     draw();
   }
 
-  window.SnagSupport = { init, open, render, isRoute, scrub, DESK };
+  window.SnagSupport = { init, open, render, isRoute, scrub, DESK, checkReplies, paint, unreadCount };
 })();
