@@ -73,8 +73,14 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
   bottom). Settings has four sections: Themes, Help, Report a problem, and About Snag.
 - All sections start closed. Tap a section's name to open it; opening another section closes the one
   that was open. Tap an open section's name again to close it.
-- **Themes:** tap a theme to change Snag's colours. The choice is kept on this device or computer only.
-  Snag Classic (yellow, pink and ink blue) is the first theme; more are on the way.
+- **Themes:** at the top is the theme in use. Below it are tabs: Snag Classic (yellow, pink and ink
+  blue, the original look), Coffee & bakery, Fruit, Italian, Grill & BBQ and Sweets. The tabs start
+  closed. Tap one and its food pictures slide down like cards; tap a picture to use it as Snag's
+  background (the tab then closes). Tap the open tab again to close it; tapping another tab
+  closes the open one and opens the new one.
+- **See-through slider** (shown with a picture theme): slide right to make the picture more
+  see-through, down to just a soft tint of its colour; slide left for the full picture.
+- The theme and the slider are kept on this device or computer only.
 - **Help:** this guide, one topic per fold.
 - **Report a problem:** buttons for Report a problem and My tickets.
 - **About Snag:** the version, build, whether it is the phone app or the laptop extension, and what's new.
