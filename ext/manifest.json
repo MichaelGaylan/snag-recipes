@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Import Recipe App",
   "short_name": "Snag",
-  "version": "0.11.1",
-  "version_name": "0.11.1 build 2026.12.09-2",
+  "version": "0.12.0",
+  "version_name": "0.12.0 build 2026.12.09-3",
   "description": "Right-click any recipe page, Add to \u203a Import Recipe App, and Snag it! Keeps the recipe, leaves the ads and life story behind.",
   "icons": {
     "16": "img/icon16.png",
@@ -41,5 +41,8 @@
       ]
     }
   ],
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuuzBI7uzWH6BkogLicvXGv7W3SNnpi1sDaJd8RF0iyWS34tjP67H5vMYNJ7/fJ1LDr2w50kEtCPVaXOBWHiyPWnirr0+H/ND8hDX9lH8C+xcHrVrIdzVFiZI0p9d0clfNcthEwqrzEsh0FsjzAzD912g5za8AtLpHU8WdoGQq4md8mhPJo6ZETTKnzUTCAliFqNXPf6+UIPfThV/is7aGyVBzmYNQWeX8Tw63IIKTI/9u33fFxBDBbck5uujqbi27G1Ydov3cDCn8UB1JBW6qN/OcmIanox8KcSpYoOfcTfYIzQZgSlmE6Phj22kZW0QIr9+jkq0g6fJRrV/wJlCRQIDAQAB"
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuuzBI7uzWH6BkogLicvXGv7W3SNnpi1sDaJd8RF0iyWS34tjP67H5vMYNJ7/fJ1LDr2w50kEtCPVaXOBWHiyPWnirr0+H/ND8hDX9lH8C+xcHrVrIdzVFiZI0p9d0clfNcthEwqrzEsh0FsjzAzD912g5za8AtLpHU8WdoGQq4md8mhPJo6ZETTKnzUTCAliFqNXPf6+UIPfThV/is7aGyVBzmYNQWeX8Tw63IIKTI/9u33fFxBDBbck5uujqbi27G1Ydov3cDCn8UB1JBW6qN/OcmIanox8KcSpYoOfcTfYIzQZgSlmE6Phj22kZW0QIr9+jkq0g6fJRrV/wJlCRQIDAQAB",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
 }

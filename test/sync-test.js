@@ -17,7 +17,8 @@ async function fakeFetch(url, opt = {}) {
   calls.push(p);
   if (url.includes('oauth2/token')) return resp(200, { access_token: 'T', expires_in: 14400 });
   if (p === '/files/list_folder') {
-    const entries = [...files].map(([path, f]) => ({ '.tag': 'file', name: path.split('/').pop(), path_lower: path, rev: f.rev }));
+    const dir = JSON.parse(opt.body).path.toLowerCase() + '/';
+    const entries = [...files].filter(([path]) => path.startsWith(dir)).map(([path, f]) => ({ '.tag': 'file', name: path.split('/').pop(), path_lower: path, rev: f.rev }));
     return resp(200, { entries, has_more: false, cursor: 'c' });
   }
   if (p === '/files/upload') { const rev = 'r' + (++revN); files.set(arg.path.toLowerCase(), { body: opt.body, rev }); return resp(200, { rev }); }
@@ -36,7 +37,7 @@ function device(name) {
   ctx.self = ctx;
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(__dirname + '/../ext/store.js', 'utf8'), ctx); vm.runInContext(SRC, ctx);
-  return { name, data, sync: () => ctx.SnagSync.sync(), markDeleted: (id) => ctx.SnagSync.markDeleted(id) };
+  return { name, data, syncLists: () => ctx.SnagSync.syncLists(), sync: () => ctx.SnagSync.sync(), markDeleted: (id) => ctx.SnagSync.markDeleted(id) };
 }
 
 const mk = (id, title, t) => ({ id, title, ingredients: ['1 egg'], steps: [{ text: 'Cook', section: '' }], addedAt: t, updatedAt: t, cooked: 0 });
@@ -66,7 +67,7 @@ const mk = (id, title, t) => ({ id, title, ingredients: ['1 egg'], steps: [{ tex
   await A.sync(); await B.sync(); await A.sync();
   assert.deepStrictEqual(A.data.recipes.map(x => x.id).sort(), ['r1', 'r3']);
   assert.deepStrictEqual(B.data.recipes.map(x => x.id).sort(), ['r1', 'r3']);
-  assert.deepStrictEqual([...files.keys()].sort(), ['/recipes/r1.json', '/recipes/r3.json']);
+  assert.deepStrictEqual([...files.keys()].filter(k => k.startsWith('/recipes/')).sort(), ['/recipes/r1.json', '/recipes/r3.json']);
 
   // Both edit the same recipe: newest edit wins on both.
   A.data.recipes.find(x => x.id === 'r3').cooked = 1; A.data.recipes.find(x => x.id === 'r3').updatedAt = '2026-11-27T14:00:00Z';
@@ -82,6 +83,27 @@ const mk = (id, title, t) => ({ id, title, ingredients: ['1 egg'], steps: [{ tex
   assert.strictEqual(A.data.recipes.filter(x => x.title === 'Pad Thai').length, 1);
   assert.strictEqual(B.data.recipes.filter(x => x.title === 'Pad Thai').length, 1);
   assert.strictEqual([...files.keys()].filter(k => /r4|r5/.test(k)).length, 1);
+
+  // Lists (0.12.0): a family shares one grocery list, plan and pantry through the same Dropbox.
+  const at = (m) => `2026-12-09T12:${String(m).padStart(2, '0')}:00Z`;
+  A.data.grocery = { picks: [{ id: 'r1', factor: 1 }], ticked: [], extra: ['paper towels'], updatedAt: at(1) };
+  A.data.pantry = { items: ['Rice'], updatedAt: at(1) };
+  await A.syncLists(); await B.syncLists();
+  assert.deepStrictEqual(B.data.grocery.extra, ['paper towels']);
+  assert.deepStrictEqual(B.data.pantry.items, ['Rice']);
+  // Both change the list at once: nothing is lost.
+  A.data.grocery = { ...A.data.grocery, ticked: ['egg|count'], updatedAt: at(5) };
+  B.data.grocery = { ...B.data.grocery, extra: ['paper towels', 'milk'], updatedAt: at(6) };
+  await A.syncLists(); await B.syncLists(); await A.syncLists();
+  for (const d of [A, B]) { assert.deepStrictEqual(d.data.grocery.ticked, ['egg|count']); assert.deepStrictEqual(d.data.grocery.extra.sort(), ['milk', 'paper towels']); }
+  // Nothing changed: no uploads.
+  const before = calls.filter(c => c === '/files/upload').length;
+  await A.syncLists(); await B.syncLists();
+  assert.strictEqual(calls.filter(c => c === '/files/upload').length, before);
+  // A meal plan made on the phone shows on the computer with a full sync.
+  B.data.plan = { days: { '2026-12-14': ['r1'] }, updatedAt: at(9) };
+  await B.sync(); await A.sync();
+  assert.deepStrictEqual(A.data.plan.days, { '2026-12-14': ['r1'] });
 
   // Bookkeeping fields never reach Dropbox.
   for (const f of files.values()) assert.ok(!/_rev|_syncedAt/.test(f.body));

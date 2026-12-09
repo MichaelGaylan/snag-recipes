@@ -17,8 +17,14 @@
       ingredients: (Array.isArray(r.ingredients) ? r.ingredients : []).map(x => str(x, 400)).filter(Boolean).slice(0, 120),
       steps: (Array.isArray(r.steps) ? r.steps : []).map(s => s && typeof s === 'object' ? { text: str(s.text, 3000), section: str(s.section, 120) } : { text: str(s, 3000), section: '' }).filter(s => s.text).slice(0, 80),
       url: httpUrl(r.url), site: str(r.site, 120),
-      method: ['recipe-data', 'page-text', 'selection'].includes(r.method) ? r.method : 'page-text'
+      method: ['recipe-data', 'page-text', 'selection', 'video'].includes(r.method) ? r.method : 'page-text'
     };
+    if (r.video) { out.video = str(r.video, 20); out.spoken = !!r.spoken; }
+    if (r.nutrition && typeof r.nutrition === 'object') {
+      const n = {};
+      for (const k of ['calories', 'protein', 'fat', 'satFat', 'carbs', 'fiber', 'sugar', 'sodium']) if (Number.isFinite(Number(r.nutrition[k])) && r.nutrition[k] !== null && r.nutrition[k] !== '') n[k] = Math.max(0, Math.min(1e5, Number(r.nutrition[k])));
+      if (Object.keys(n).length) { n.servingSize = str(r.nutrition.servingSize, 60); out.nutrition = n; }
+    }
     if (!out.ingredients.length && !out.steps.length) return null;
     const stats = r.stats && typeof r.stats === 'object' ? { skippedWords: Number(r.stats.skippedWords) || 0, ads: Number(r.stats.ads) || 0 } : { skippedWords: 0, ads: 0 };
     return { recipe: out, stats };
@@ -54,7 +60,8 @@
     if (!res.ok) throw new Error('reader ' + res.status);
     const html = await res.text();
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    doc.querySelectorAll('script:not([type="application/ld+json"]), style, noscript, template').forEach(n => n.remove());
+    // Video pages keep the script that holds the description (it is only read, never run).
+    doc.querySelectorAll('script:not([type="application/ld+json"]), style, noscript, template').forEach(n => { if (!/ytInitialPlayerResponse|__UNIVERSAL_DATA_FOR_REHYDRATION__|SIGI_STATE/.test(n.id + n.textContent.slice(0, 200000))) n.remove(); });
     return doc;
   }
 
@@ -294,5 +301,7 @@
     };
   }
 
-  window.SnagWeb = { boot, afterRender, renderSetup, renderPaste, cleanRecipe, APP_URL };
+  // "Snag from a link" in Add a recipe: the same path as Android's Share › Snag, for any phone.
+  const snagLink = (url) => snagShared({ url, text: '' });
+  window.SnagWeb = { boot, afterRender, renderSetup, renderPaste, cleanRecipe, snagLink, APP_URL };
 })();

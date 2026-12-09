@@ -13,6 +13,7 @@
   function pack(r) {
     const o = {};
     for (const f of FIELDS) if (r[f] != null && r[f] !== '' && !(Array.isArray(r[f]) && !r[f].length)) o[f] = r[f];
+    if (o.image && !/^https?:/.test(o.image)) delete o.image; // a photo kept inside the recipe is too big for a link
     if (o.description) o.description = String(o.description).slice(0, 300);
     if (o.steps) o.steps = o.steps.map(s => (s.section ? [s.text, s.section] : s.text));
     return o;
