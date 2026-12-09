@@ -39,7 +39,7 @@ async function snag(tab, info) {
   const target = { tabId: tab.id };
   // 1. The hand starts reaching down right away.
   try {
-    await chrome.scripting.executeScript({ target, files: ['overlay.js'] });
+    await chrome.scripting.executeScript({ target, files: ['sound.js', 'overlay.js'] });
   } catch (e) {
     // Pages like the Chrome Web Store or chrome:// can't be scripted.
     return;

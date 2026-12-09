@@ -105,7 +105,14 @@ window.__snagSiftDoc = function (document, location, selectionText) {
         try { data = JSON.parse(s.textContent.replace(/[\u0000-\u001f]+/g, ' ')); } catch (e2) { continue; }
       }
       const node = findRecipeNode(data);
-      if (node) return fromRecipeNode(node);
+      if (node) {
+        const r = fromRecipeNode(node);
+        // A recipe a friend shared by Snag link (RCP-010): keep the original page as its source.
+        if (r && /^#see=/.test(location.hash || '') && /^https?:/.test(String(node.url || ''))) {
+          r.sourceUrl = String(node.url); r.sourceSite = clean(node.publisher && node.publisher.name);
+        }
+        return r;
+      }
     }
     return null;
   }
@@ -243,8 +250,9 @@ window.__snagSiftDoc = function (document, location, selectionText) {
     }
     if (!r) return null;
     r.title = r.title || clean(document.title) || 'Untitled recipe';
-    r.url = location.href.split('#')[0];
-    r.site = siteName();
+    r.url = r.sourceUrl || location.href.split('#')[0];
+    r.site = r.sourceSite || siteName();
+    delete r.sourceUrl; delete r.sourceSite;
     r.method = method;
     if (r.image) { try { r.image = new URL(r.image, location.href).href; } catch (e) { r.image = ''; } }
     r.ingredients = (r.ingredients || []).slice(0, 120);

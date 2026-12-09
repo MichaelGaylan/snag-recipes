@@ -22,7 +22,9 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
 ## Snagging a recipe
 
 - **Laptop:** on a recipe page, right-click anywhere and choose Add to › Import Recipe App ·
-  Snag it! The cartoon hand grabs the recipe and it lands in your Sticker Book. If a page has no
+  Snag it! The page scrolls to the recipe, a pink dashed box marks it, and the cartoon hand reaches
+  down to that spot and grabs it (with a whoosh and a pop, unless Snag sounds are off in Settings ›
+  Sounds). The recipe lands in your Sticker Book. If a page has no
   recipe data, select the recipe text first, then right-click the selection and Snag it.
 - **iPhone:** in Safari, tap Share › Snag It. The shortcut reads the page, copies the recipe and
   opens Snag; tap Add. If iPhone says "scripting actions are disabled", go to Settings › Apps ›
@@ -42,6 +44,21 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
   equal columns. Tap a group, then a tag tab such as Italian or Dinner: its dishes slide down from
   under the tabs. There is no "All" view; search shows every dish.
 - Tap a dish to open the recipe in a full-width popup. Tap the X or outside it to close.
+- Shiny stickers (cooked 5 times) have a blue ring, a blue star, a soft shine and twinkling sparkles.
+  Cooked 10 times, a sticker turns gold with extra sparkles.
+- At the top of the Sticker Book, the pink cart button opens the Grocery list (see Grocery list).
+
+## Collections
+
+- A collection is your own set of recipes, like "Holiday baking" or "Friday nights". One recipe can be
+  in several collections. Collections sync through Dropbox with the recipes.
+- In the Sticker Book, tap the Collections tab (last of the group tabs, with a dashed border). Type a
+  name in "New, like Holiday baking" and tap Add. Tap a collection to slide its dishes down; tap it
+  again to put them away. The × next to a collection deletes it (the recipes stay).
+- With a collection open, "Grocery list" puts all its recipes on the grocery list, and "Share
+  collection" makes a link to send (see Sharing).
+- In a recipe, under Collections, tap a collection to put the recipe in it (blue) or take it out, or
+  type a new name and tap Add.
 
 ## A recipe
 
@@ -50,9 +67,60 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
 - Cups / Grams switches units. Grams are converted from cups using typical weights.
 - "Sort into": file the recipe under tags; Snag guesses Meal and other tags on its own.
   Under My tags, type a name and tap Add to make your own tag.
-- "I cooked it!" counts cooks. After 5 cooks the sticker turns shiny with a blue star.
+- "Cook mode" opens the recipe one step at a time (see Cook mode).
+- "I cooked it!" counts cooks. After 5 cooks the sticker turns shiny with a blue star and sparkles;
+  after 10 it turns gold.
+- "Add to grocery list" puts the recipe's ingredients on the grocery list, at the servings shown;
+  it then says "On the grocery list" (tap again to take it off).
+- "Share recipe" makes a link to send to a friend (see Sharing).
 - "Clear ticks" clears the ticks. "Delete sticker" removes the recipe (it asks first).
 - "from <site>" opens the original page.
+
+## Cook mode
+
+- In a recipe, tap "Cook mode". The screen turns dark with one step at a time in big text, and
+  "Step 3 of 9" at the top with a bar of dashes showing how far along you are.
+- Tap "Next ›" or "‹ Back" (or swipe left and right on a phone; on a computer the arrow keys and the
+  space bar work too). The last step's button says "Finish ✓", which shows "All done!" with an
+  "I cooked it!" button.
+- Times in a step (like "bake 25–30 minutes") are yellow buttons. Tap one to start a timer for it
+  (a range uses the shorter time). Running timers count down above the big buttons; ❚❚ pauses,
+  ▶ resumes, ✕ stops. When a timer is up it rings and shakes until you tap OK (timers ring even with
+  Snag sounds off). Several timers can run at once.
+- "Ingredients" slides up the ingredient list (at the servings and units you picked); ✕ closes it.
+- "Hands-free": Snag reads each step out loud and listens for "next", "back", "repeat", "start
+  timer" and "ingredients". The first time, allow the microphone. While it is on, your browser's own
+  speech service hears you (Google's in Chrome, Apple's on iPhone); Snag keeps nothing. Tap it again
+  to stop listening. Some browsers can't listen; Snag then says so and the buttons still work.
+- The screen stays on while cook mode is open, where the device allows it (it says so at the bottom).
+- ✕ at the top left leaves cook mode. If a timer is still running, Snag asks first.
+
+## Grocery list
+
+- Open it with the pink cart button at the top of the Sticker Book. "+ Pick recipes" shows all your
+  recipes with tick boxes (with a search box); tick the ones you plan to cook, then "Done picking".
+  Recipes can also be added from a recipe ("Add to grocery list") or a collection ("Grocery list").
+- The shopping list joins up the ingredients of all picked recipes: the same ingredient is added up
+  (cups and spoons together, grams and kilos together) and grouped by aisle: Fruit & veg, Meat & fish,
+  Dairy & eggs, Bread & grains, Pantry, Spices & baking, Other. Under an item it says which recipes
+  need it.
+- Tick items as you shop. Type in "Add something else" and tap Add for your own items (My extras).
+- "Share list" sends the items not yet ticked as text (or copies them). "Clear ticks" unticks all.
+  "Start a new list" empties the list (it asks first; recipes stay in the Sticker Book).
+- The × next to a recipe at the top takes it off the list. The grocery list is kept on this device
+  or computer only; it does not sync.
+
+## Sharing a recipe or collection
+
+- "Share recipe" (in a recipe) or "Share collection" (in an open collection) shows a link with
+  "Copy link", "Email it" and, where the device has one, "More ways…" (its share menu).
+- The friend opens the link in any web browser; they don't need Snag. They see the recipe (or the
+  collection's recipes to tap through), with "Save to my Sticker Book", "Print", and "Get Snag".
+  On a computer with the Snag extension, right-click the page › Snag it! also works.
+- The recipe is packed into the link itself, after the "#", which is never sent to any server: no
+  server keeps it. Only the recipe goes: not your ticks, cook counts or tags.
+- Long collections make long links; email works better than text messages for those. If a link was
+  cut off, Snag says "This link is broken": ask for it again.
 
 ## Keeping recipes safe
 
@@ -71,7 +139,7 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
 
 - Tap the Settings gear at the top right of the Sticker Book (there is also a Settings button at the
   bottom). At the top of Settings is a small coffee cup with "Buy me a coffee" (see Buy me a coffee
-  below). Settings has five sections: Themes, Share app, Help, Report a problem, and About Snag.
+  below). Settings has six sections: Themes, Sounds, Share app, Help, Report a problem, and About Snag.
 - All sections start closed. Tap a section's name to open it; opening another section closes the one
   that was open. Tap an open section's name again to close it.
 - **Themes:** at the top is the theme in use. Below it are tabs: Snag Classic (yellow, pink and ink
@@ -82,6 +150,9 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
 - **See-through slider** (shown with a picture theme): slide right to make the picture more
   see-through, down to just a soft tint of its colour; slide left for the full picture.
 - The theme and the slider are kept on this device or computer only.
+- **Sounds:** the Snag sounds switch (pink = on). On: a whoosh and a pop when the hand snags a
+  recipe, and a sparkle when a sticker goes shiny or gold. "Play the snag sound" plays it. Kept on
+  this device or computer only. Cook-mode timers ring either way.
 - **Share app:** shows Snag's link (michaelgaylan.github.io/snag-recipes/#setup). "Share app" opens the
   phone's or computer's share menu (or copies the link where there is none); "Copy link" copies it.
   The link opens a page with the setup steps for a friend's iPhone or Android phone.

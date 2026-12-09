@@ -1,11 +1,12 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.10.0';
-  const BUILD = '2026.12.08-7';
-  const WHATS_NEW = 'Buy me a coffee: an optional way to thank the developer, in Settings and About, with rare gentle reminders.';
+  const VERSION = '0.11.0';
+  const BUILD = '2026.12.09-1';
+  const WHATS_NEW = 'Cook mode, a grocery list, collections, share a recipe by link, sparkly shiny stickers, and the hand now reaches for the recipe with a sound.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;
+  const SUPER_AT = 10; // cooked 10 times: a gold sticker with extra sparkle
   const U = window.SnagUnits;
   const app = document.getElementById('app');
   const dialog = document.getElementById('dialog');
@@ -44,6 +45,12 @@
   let openGroup = 'Cuisine';  // which group's tag tabs show
   let dropIn = false;         // play the slide-down once, right after a tag tab is picked
   let customTags = [];
+  // Collections (RCP-006): your own sets of recipes, like "Holiday baking", kept on each recipe so they sync.
+  const COL = 'Collections';
+  let colNames = [];
+  let activeCol = null;
+  const collections = () => [...new Set([...colNames, ...recipes.flatMap(r => r.collections || [])])].sort((a, b) => a.localeCompare(b));
+  const inCol = (r, c) => (r.collections || []).includes(c);
   const openDetails = new Set();
   // Built-in groups plus the cook's own tags (anything on a recipe that isn't built in).
   function myTags() {
@@ -58,10 +65,13 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safeUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } };
 
+  let shopIds = new Set(); // recipes on the grocery list, for the button in the recipe view
   async function load() {
-    const data = await chrome.storage.local.get(['recipes', 'dropbox', 'syncState', 'customTags']);
+    try { const g = await chrome.storage.local.get('grocery'); shopIds = new Set(((g.grocery || {}).picks || []).map(p => p.id)); } catch (e) {}
+    const data = await chrome.storage.local.get(['recipes', 'dropbox', 'syncState', 'customTags', 'collections']);
     recipes = data.recipes || [];
     customTags = data.customTags || [];
+    colNames = data.collections || [];
     // One-time: fill in groups for recipes snagged before the groups existed.
     let changed = false;
     for (const r of recipes) {
@@ -95,6 +105,8 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (changes.customTags) customTags = changes.customTags.newValue || [];
+    if (changes.collections) colNames = changes.collections.newValue || [];
+    if (changes.grocery) shopIds = new Set(((changes.grocery.newValue || {}).picks || []).map(p => p.id));
     if (changes.dropbox) dropbox = changes.dropbox.newValue || null;
     if (changes.syncState) syncState = changes.syncState.newValue || null;
     if (changes.coffeeSnagAt && COFFEE) COFFEE.checkSnag();
@@ -112,7 +124,8 @@
   const HELP = window.SnagSupport;
   const SETTINGS = window.SnagSettings;
   const COFFEE = window.SnagCoffee;
-  const onLibrary = () => !route() && !/^#(setup|paste)$/.test(location.hash) && !HELP.isRoute(location.hash) && !SETTINGS.isRoute(location.hash);
+  const COOK = window.SnagCook, SHOP = window.SnagGrocery, SHARE = window.SnagShare, SOUND = window.SnagSound;
+  const onLibrary = () => !route() && !/^#(setup|paste)$/.test(location.hash) && !HELP.isRoute(location.hash) && !SETTINGS.isRoute(location.hash) && !SHOP.isRoute(location.hash) && !SHARE.isRoute(location.hash);
   function route() {
     const m = location.hash.match(/^#r=(.+)$/);
     return m ? decodeURIComponent(m[1]) : null;
@@ -131,12 +144,13 @@
 
   function disc(r, extraClass, rot) {
     const img = safeUrl(r.image);
-    const shiny = (r.cooked || 0) >= SHINY_AT;
+    const shiny = (r.cooked || 0) >= SHINY_AT, superShiny = (r.cooked || 0) >= SUPER_AT;
     const isNew = !r.cooked && Date.now() - new Date(r.addedAt).getTime() < 3 * 864e5;
-    return `<span class="disc ${shiny ? 'shiny' : ''} ${extraClass || ''}" style="background:${esc(r.color || '#ff3d8b')}${rot != null ? `;transform:rotate(${rot}deg)` : ''}">
+    return `<span class="disc ${shiny ? 'shiny' : ''} ${superShiny ? 'super' : ''} ${extraClass || ''}" style="background:${esc(r.color || '#ff3d8b')}${rot != null ? `;transform:rotate(${rot}deg)` : ''}">
       ${img ? `<img class="photo" alt="" src="${esc(img)}" referrerpolicy="no-referrer" data-fallback="1">` : iconFor(r.title)}
       ${isNew ? '<span class="badge new">NEW</span>' : ''}
       ${shiny ? `<span class="badge star">${STAR}</span>` : ''}
+      ${shiny ? `<span class="sparkles" aria-hidden="true">${'<i></i>'.repeat(superShiny ? 7 : 4)}</span>` : ''}
     </span>`;
   }
 
@@ -165,6 +179,7 @@
     if (sort === 'cooked') list = list.slice().sort((a, b) => (b.cooked || 0) - (a.cooked || 0));
     if (sort === 'shiny') list = list.filter(r => (r.cooked || 0) >= SHINY_AT);
     if (!q) for (const t of active) list = list.filter(r => (r.tags || []).includes(t)); // search looks through every dish
+    if (!q && activeCol) list = list.filter(r => inCol(r, activeCol));
     const shinyCount = recipes.filter(r => (r.cooked || 0) >= SHINY_AT).length;
     const weekCount = recipes.filter(r => Date.now() - new Date(r.addedAt).getTime() < 7 * 864e5).length;
 
@@ -174,7 +189,8 @@
           <div class="count">${recipes.length} snagged · ${shinyCount} shiny · ${weekCount} new this week</div></div>
         <label class="search"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" stroke="#1d1736" stroke-width="2.5" fill="none"/><path d="M13 13l5 5" stroke="#1d1736" stroke-width="2.5" stroke-linecap="round"/></svg>
           <input id="q" type="search" placeholder="Search recipes or ingredients" aria-label="Search recipes or ingredients" value="${esc(query)}"></label>
-        <a class="gear" href="#settings" aria-label="Settings" title="Settings"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg><span>Settings</span></a>
+        <span class="topbtns"><a class="gear cart" href="#groceries" aria-label="Grocery list" title="Grocery list"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 4h2.2l2.3 10.2A2 2 0 0 0 9.5 16H18a2 2 0 0 0 2-1.6l1.4-6.4H7.1L6.6 5.6A2 2 0 0 0 4.6 4H3zm6.5 13.5a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5zm8 0a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5z"/></svg><span>Grocery list</span></a>
+        <a class="gear" href="#settings" aria-label="Settings" title="Settings"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg><span>Settings</span></a></span>
       </div>
       <div data-help-alert hidden></div>
       <div class="chips" role="group" aria-label="Sort">
@@ -197,10 +213,15 @@
     app.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { sort = b.dataset.sort; renderLibrary(); });
     app.querySelectorAll('[data-group]').forEach(b => b.onclick = () => {
       openGroup = b.dataset.group;
-      active = [];
+      active = []; activeCol = null;
       renderLibrary();
     });
-    app.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { const t = b.dataset.tag; active = active[0] === t ? [] : [t]; dropIn = !!active.length; renderLibrary(); });
+    app.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { const t = b.dataset.tag; active = active[0] === t ? [] : [t]; activeCol = null; dropIn = !!active.length; renderLibrary(); });
+    app.querySelectorAll('[data-col]').forEach(b => b.onclick = () => { const c = b.dataset.col; activeCol = activeCol === c ? null : c; active = []; dropIn = !!activeCol; renderLibrary(); });
+    app.querySelectorAll('[data-delcol]').forEach(b => b.onclick = () => deleteCollection(b.dataset.delcol));
+    const nc = document.getElementById('newcol-form'); if (nc) nc.onsubmit = (e) => { e.preventDefault(); addCollection(document.getElementById('newcol').value); };
+    const cs = document.getElementById('col-share'); if (cs) cs.onclick = async () => { const list = recipes.filter(r => inCol(r, activeCol)); if (!list.length) return toast('Add some recipes to it first.'); SHARE.send(await SHARE.link(list, activeCol), activeCol, toast, 'collection'); };
+    const cg = document.getElementById('col-shop'); if (cg) cg.onclick = async () => { const ids = recipes.filter(r => inCol(r, activeCol)).map(r => r.id); if (!ids.length) return toast('Add some recipes to it first.'); await SHOP.add(ids, factorOf); location.hash = 'groceries'; };
     app.querySelectorAll('[data-untag]').forEach(b => b.onclick = () => { active = active.filter(x => x !== b.dataset.untag); renderLibrary(); });
     const clr = document.getElementById('clear-filters'); if (clr) clr.onclick = () => { active = []; renderLibrary(); };
     app.querySelectorAll('[data-deltag]').forEach(b => b.onclick = () => deleteTag(b.dataset.deltag));
@@ -229,8 +250,8 @@
     const cls = 'book' + (dropIn ? ' drop' : '');
     if (!recipes.length) return `<section class="book" aria-label="Your recipes"><div class="row">${emptyState('')}</div></section>`;
     if (q) return `<div class="drawer"><section class="${cls}" aria-label="Search results"><div class="row">${list.length ? list.map(stickerHtml).join('') : emptyState(q)}</div></section></div>`;
-    if (!active.length) return '';
-    return `<div class="drawer"><section class="${cls}" aria-label="${esc(active[0])}">
+    if (!active.length && !activeCol) return '';
+    return `<div class="drawer"><section class="${cls}" aria-label="${esc(activeCol || active[0])}">
       <div class="row">${list.length ? list.map(stickerHtml).join('') : emptyState('')}</div></section></div>`;
   }
 
@@ -270,8 +291,22 @@
     const [, tags] = groups().find(([g]) => g === openGroup) || [null, null];
     const isMy = openGroup === MY;
     const tabs = `<div class="tabs" role="tablist" aria-label="Sort by">
-        ${groups().map(([g]) => `<button role="tab" class="tab" data-group="${esc(g)}" aria-selected="${g === openGroup}">${esc(g)}</button>`).join('')}
+        ${[...groups().map(([g]) => g), COL].map(g => `<button role="tab" class="tab ${g === COL ? 'coltab' : ''}" data-group="${esc(g)}" aria-selected="${g === openGroup}">${esc(g)}</button>`).join('')}
       </div>`;
+    if (openGroup === COL) {
+      const cols = collections();
+      const n = (c) => recipes.filter(r => inCol(r, c)).length;
+      return `<div class="filters">
+      ${tabs}
+      <div class="chips" role="group" aria-label="Collections">
+        ${cols.map(c => `<span class="tagwrap"><button class="chip tag col" data-col="${esc(c)}" aria-pressed="${activeCol === c}">${esc(c)} <span class="n">${n(c)}</span></button><button class="x" data-delcol="${esc(c)}" aria-label="Delete collection ${esc(c)}">×</button></span>`).join('')}
+        <form id="newcol-form" class="newtag"><label class="sr" for="newcol">New collection</label><input id="newcol" maxlength="40" placeholder="New, like Holiday baking"><button class="db-btn" type="submit">Add</button></form>
+      </div>
+      ${activeCol ? `<div class="colbar"><span><b>${esc(activeCol)}</b> · ${n(activeCol)} recipe${n(activeCol) === 1 ? '' : 's'}</span>
+        <span class="btns"><button class="db-btn" id="col-shop">Grocery list</button><button class="db-btn pinkbtn" id="col-share">Share collection</button></span></div>`
+        : `<p class="hint pickhint">${cols.length ? 'Tap a collection and its dishes slide down.' : 'Collections are your own sets of recipes, like Holiday baking. Make one here, then add recipes to it from each recipe.'}</p>`}
+    </div>`;
+    }
     if (!tags) return `<div class="filters closed">${tabs}</div>`;
     return `<div class="filters">
       ${tabs}
@@ -298,6 +333,32 @@
     } else { openGroup = builtIn ? (T.GROUPS.find(([, ts]) => ts.includes(builtIn)) || [MY])[0] : MY; renderLibrary(); }
     toast(builtIn ? `“${builtIn}” is already a group` : `Added “${name}”`);
   }
+
+  async function addCollection(raw, recipeId) {
+    const c = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!c) return;
+    const name = collections().find(x => x.toLowerCase() === c.toLowerCase()) || c;
+    if (!colNames.includes(name)) { colNames = [...colNames, name]; await chrome.storage.local.set({ collections: colNames }); }
+    if (recipeId) {
+      const r = cur(recipeId);
+      if (r && !inCol(r, name)) { r.collections = [...(r.collections || []), name]; await save(r); }
+      renderRecipe(recipeId);
+    } else { openGroup = COL; activeCol = name; renderLibrary(); }
+    toast(`Collection “${name}” ready`);
+  }
+  function deleteCollection(c) {
+    const n = recipes.filter(r => inCol(r, c)).length;
+    confirmBox(`Delete the collection “${c}”?`, n ? `It comes off ${n} recipe${n === 1 ? '' : 's'}. The recipes stay in your Sticker Book.` : 'It has no recipes in it.', 'Delete collection', async () => {
+      colNames = colNames.filter(x => x !== c);
+      if (activeCol === c) activeCol = null;
+      const now = new Date().toISOString();
+      recipes.forEach(r => { if (inCol(r, c)) { r.collections = r.collections.filter(x => x !== c); r.updatedAt = now; } });
+      await chrome.storage.local.set({ collections: colNames });
+      await save();
+      renderLibrary();
+    });
+  }
+  const factorOf = (id) => view.factor[id] || 1;
 
   function deleteTag(t) {
     const n = countOf(t);
@@ -351,6 +412,7 @@
     }).join('');
 
     const scroll = lastRecipe === id ? card.scrollTop : 0;
+    const onList = shopIds.has(id);
     card.innerHTML = `<header class="rhead"><div class="wrapper">
         <div class="bar">
           <button class="round" id="back" aria-label="Close recipe"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4 L14 14 M14 4 L4 14" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg></button>
@@ -394,8 +456,16 @@
               ${g === MY ? `<form class="newtag" id="rtag-form"><label class="sr" for="rtag">New tag</label><input id="rtag" maxlength="30" placeholder="Make your own"><button class="db-btn" type="submit">Add</button></form>` : ''}</div></details>`;
           }).join('')}
         </div>
+        <div class="sortinto colsin">
+          <div class="sorthead"><span class="glabel">Collections</span>
+            ${collections().map(c => `<button class="chip tag col" data-setcol="${esc(c)}" aria-pressed="${inCol(r, c)}">${esc(c)}</button>`).join('')}
+            <form class="newtag" id="rcol-form"><label class="sr" for="rcol">New collection</label><input id="rcol" maxlength="40" placeholder="${collections().length ? 'New collection' : 'Start one, like Holiday baking'}"><button class="db-btn" type="submit">Add</button></form></div>
+        </div>
         <div class="actions">
+          <button class="cta cookbtn" id="cookmode" ${r.steps.length ? '' : 'disabled'}>Cook mode</button>
           <button class="cta" id="cooked">I cooked it!</button>
+          <button class="ghost" id="shop">${onList ? '✓ On the grocery list' : 'Add to grocery list'}</button>
+          <button class="ghost" id="share">Share recipe</button>
           <button class="ghost" id="clear">Clear ticks</button>
           <button class="ghost" id="del">Delete sticker</button>
         </div>
@@ -440,14 +510,32 @@
     });
     app.querySelectorAll('[data-details]').forEach(d => d.addEventListener('toggle', () => { d.open ? openDetails.add(d.dataset.details) : openDetails.delete(d.dataset.details); }));
     const rf = document.getElementById('rtag-form'); if (rf) rf.onsubmit = (e) => { e.preventDefault(); openDetails.add(MY); addCustomTag(document.getElementById('rtag').value, id); };
-    document.getElementById('cooked').onclick = async () => {
+    const logCook = async () => {
       const c = cur(id); if (!c) return;
       c.cooked = (c.cooked || 0) + 1; c.checked = []; c.doneSteps = [];
       await save(c);
+      if (route() !== id) location.hash = 'r=' + encodeURIComponent(id);
       renderRecipe(id);
-      toast(c.cooked === SHINY_AT ? 'Your sticker went shiny!' : 'Nice! Logged another cook.');
+      const big = c.cooked === SHINY_AT || c.cooked === SUPER_AT;
+      toast(c.cooked === SHINY_AT ? 'Your sticker went shiny!' : c.cooked === SUPER_AT ? 'Gold! Cooked 10 times.' : 'Nice! Logged another cook.');
+      if (big) { SOUND.play('sparkle'); const d = card.querySelector('.hero .disc'); if (d) d.classList.add('burst'); }
       if (COFFEE) COFFEE.happy(2800);
     };
+    document.getElementById('cooked').onclick = logCook;
+    document.getElementById('cookmode').onclick = () => COOK.open(cur(id), { factor, mode: view.mode, onCooked: logCook });
+    document.getElementById('shop').onclick = async () => {
+      if (shopIds.has(id)) { await SHOP.remove(id); shopIds.delete(id); toast('Taken off the grocery list'); }
+      else { await SHOP.add([id], factorOf); shopIds.add(id); toast('Added to the grocery list'); }
+      renderRecipe(id);
+    };
+    document.getElementById('share').onclick = async () => { const c = cur(id); if (c) SHARE.send(await SHARE.link([c]), c.title, toast, 'recipe'); };
+    app.querySelectorAll('[data-setcol]').forEach(b => b.onclick = async () => {
+      const c = cur(id); if (!c) return;
+      const name = b.dataset.setcol, set = new Set(c.collections || []);
+      set.has(name) ? set.delete(name) : set.add(name);
+      c.collections = [...set]; await save(c); renderRecipe(id);
+    });
+    const rc = document.getElementById('rcol-form'); if (rc) rc.onsubmit = (e) => { e.preventDefault(); addCollection(document.getElementById('rcol').value, id); };
     document.getElementById('clear').onclick = async () => { const c = cur(id); if (!c) return; c.checked = []; c.doneSteps = []; await save(c); renderRecipe(id); };
     card.querySelector('#problem').onclick = () => HELP.open({ screen: 'Recipe', recipe: r.title, link: safeUrl(r.url) });
     document.getElementById('del').onclick = () => confirmBox(`Delete “${r.title}”?`, dropbox ? `The sticker is removed from ${HERE} and from Dropbox.` : `The sticker and your ticks are removed from ${HERE}.`, 'Delete', async () => {
@@ -514,8 +602,12 @@
   }
 
   function render() {
+    document.querySelectorAll('.sheet').forEach(x => x.remove()); // a share sheet never outlives its page
+    if (COOK.isOpen() && !route()) COOK.close();
     if (HELP.isRoute(location.hash)) { lastRecipe = null; hidePop(); return HELP.render(app, toast); }
     if (SETTINGS.isRoute(location.hash)) { lastRecipe = null; hidePop(); return SETTINGS.render(app); }
+    if (SHOP.isRoute(location.hash)) { lastRecipe = null; hidePop(); window.scrollTo(0, 0); return SHOP.render(app, { recipes: () => recipes, factorOf, web: !!WEB, toast, confirm: confirmBox }); }
+    if (SHARE.isRoute(location.hash)) { lastRecipe = null; hidePop(); return SHARE.renderViewer(app, { recipes: () => recipes, web: !!WEB, toast, reload: load }); }
     if (WEB && /^#(setup|paste)$/.test(location.hash)) hidePop();
     if (WEB && location.hash === '#setup') { lastRecipe = null; return WEB.renderSetup(app, toast); }
     if (WEB && location.hash === '#paste') { lastRecipe = null; return WEB.renderPaste(app, toast); }
