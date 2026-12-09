@@ -7,8 +7,8 @@ const MENU_SNAG = 'snag-it';
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: MENU_PARENT, title: 'Add to', contexts: ['page', 'selection', 'image'] });
-    chrome.contextMenus.create({ id: MENU_SNAG, parentId: MENU_PARENT, title: 'Import Recipe App · Snag it!', contexts: ['page', 'selection', 'image'] });
+    chrome.contextMenus.create({ id: MENU_PARENT, title: 'Add to', contexts: ['page', 'selection', 'image', 'video'] });
+    chrome.contextMenus.create({ id: MENU_SNAG, parentId: MENU_PARENT, title: 'Import Recipe App · Snag it!', contexts: ['page', 'selection', 'image', 'video'] });
   });
 });
 
@@ -48,9 +48,10 @@ async function snag(tab, info) {
   let result = null;
   try {
     await chrome.scripting.executeScript({ target, files: ['sifter.js'] });
+    // Videos (YouTube, TikTok, Instagram): the recipe is in the description, the steps maybe in the captions.
     const [res] = await chrome.scripting.executeScript({
       target,
-      func: (sel) => window.__snagSift(sel),
+      func: (sel) => (window.__snagIsVideo() ? window.__snagVideo(sel) : window.__snagSift(sel)),
       args: [info && info.selectionText ? info.selectionText : '']
     });
     result = res && res.result;

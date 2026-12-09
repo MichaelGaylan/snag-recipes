@@ -1,8 +1,8 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.11.1';
-  const BUILD = '2026.12.09-2';
-  const WHATS_NEW = 'Fixed: Hands-free no longer freezes cook mode on iPhone. New in 0.11: cook mode, a grocery list, collections, share a recipe by link, sparkly shiny stickers, and the hand now reaches for the recipe with a sound.';
+  const VERSION = '0.12.0';
+  const BUILD = '2026.12.09-3';
+  const WHATS_NEW = 'New in 0.12: a meal planner (drag recipes onto days), a pantry with "What can I make?", type or edit your own recipes, snag from a photo or a cooking video, nutrition per serving, star ratings and notes, print cards, a family grocery list through Dropbox, and Shop online at Instacart or Walmart.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;
@@ -28,7 +28,7 @@
   function zoomPhoto(img) {
     const z = document.createElement('div');
     z.className = 'zoom'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', 'Photo, tap to close');
-    z.innerHTML = `<img alt="" src="${esc(img.currentSrc || img.src)}" referrerpolicy="no-referrer">`;
+    z.innerHTML = `<img alt="" src="${esc(imgUrl(img.currentSrc || img.src))}" referrerpolicy="no-referrer">`;
     document.body.appendChild(z);
     requestAnimationFrame(() => z.classList.add('in'));
     z.onclick = () => { z.classList.remove('in'); setTimeout(() => z.remove(), 250); };
@@ -63,6 +63,8 @@
   const view = { factor: {}, mode: localStorage.getItem('snag-mode') || 'as' };
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Photos can be web addresses or, for recipes typed in by hand, a small picture kept in the recipe.
+  const imgUrl = (u) => (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(u || '')) ? u : safeUrl(u));
   const safeUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } };
 
   let shopIds = new Set(); // recipes on the grocery list, for the button in the recipe view
@@ -110,6 +112,12 @@
     if (changes.dropbox) dropbox = changes.dropbox.newValue || null;
     if (changes.syncState) syncState = changes.syncState.newValue || null;
     if (changes.coffeeSnagAt && COFFEE) COFFEE.checkSnag();
+    // A family member changed the grocery list, plan or pantry (through Dropbox): show it.
+    for (const [k, P] of [['grocery', SHOP], ['plan', PLAN], ['pantry', PANTRY]]) {
+      if (!changes[k] || P.isMine(changes[k].newValue)) continue;
+      const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox';
+      if (!typing && (P.isRoute(location.hash) || (k === 'pantry' && SHOP.isRoute(location.hash)))) render();
+    }
     if (changes.recipes) {
       recipes = changes.recipes.newValue || [];
       if (selfWrite > 0) { selfWrite--; if (onLibrary()) renderLibrary(); return; }
@@ -125,7 +133,9 @@
   const SETTINGS = window.SnagSettings;
   const COFFEE = window.SnagCoffee;
   const COOK = window.SnagCook, SHOP = window.SnagGrocery, SHARE = window.SnagShare, SOUND = window.SnagSound;
-  const onLibrary = () => !route() && !/^#(setup|paste)$/.test(location.hash) && !HELP.isRoute(location.hash) && !SETTINGS.isRoute(location.hash) && !SHOP.isRoute(location.hash) && !SHARE.isRoute(location.hash);
+  const EDIT = window.SnagEditor, PLAN = window.SnagPlanner, PANTRY = window.SnagPantry;
+  const PAGES = [EDIT, PLAN, PANTRY];
+  const onLibrary = () => !route() && !/^#(setup|paste)$/.test(location.hash) && !HELP.isRoute(location.hash) && !SETTINGS.isRoute(location.hash) && !SHOP.isRoute(location.hash) && !SHARE.isRoute(location.hash) && !PAGES.some(P => P.isRoute(location.hash));
   function route() {
     const m = location.hash.match(/^#r=(.+)$/);
     return m ? decodeURIComponent(m[1]) : null;
@@ -143,7 +153,7 @@
   const STAR = '<svg width="30" height="30" viewBox="0 0 30 30" aria-label="Shiny"><path d="M15 1 L18 12 L29 15 L18 18 L15 29 L12 18 L1 15 L12 12 Z" fill="#2b59ff" stroke="#fff" stroke-width="2"/></svg>';
 
   function disc(r, extraClass, rot) {
-    const img = safeUrl(r.image);
+    const img = imgUrl(r.image);
     const shiny = (r.cooked || 0) >= SHINY_AT, superShiny = (r.cooked || 0) >= SUPER_AT;
     const isNew = !r.cooked && Date.now() - new Date(r.addedAt).getTime() < 3 * 864e5;
     return `<span class="disc ${shiny ? 'shiny' : ''} ${superShiny ? 'super' : ''} ${extraClass || ''}" style="background:${esc(r.color || '#ff3d8b')}${rot != null ? `;transform:rotate(${rot}deg)` : ''}">
@@ -178,6 +188,7 @@
     if (sort === 'az') list = list.slice().sort((a, b) => a.title.localeCompare(b.title));
     if (sort === 'cooked') list = list.slice().sort((a, b) => (b.cooked || 0) - (a.cooked || 0));
     if (sort === 'shiny') list = list.filter(r => (r.cooked || 0) >= SHINY_AT);
+    if (sort === 'rated') list = list.filter(r => r.rating).sort((a, b) => b.rating - a.rating || (b.cooked || 0) - (a.cooked || 0));
     if (!q) for (const t of active) list = list.filter(r => (r.tags || []).includes(t)); // search looks through every dish
     if (!q && activeCol) list = list.filter(r => inCol(r, activeCol));
     const shinyCount = recipes.filter(r => (r.cooked || 0) >= SHINY_AT).length;
@@ -193,8 +204,13 @@
         <a class="gear" href="#settings" aria-label="Settings" title="Settings"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.2 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg><span>Settings</span></a></span>
       </div>
       <div data-help-alert hidden></div>
+      <nav class="tools" aria-label="More">
+        <a class="tool add" href="#new"><span aria-hidden="true">＋</span>Add a recipe</a>
+        <a class="tool" href="#plan"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2zm-2 7v11h14V9zm2 2h4v4H7z"/></svg>Meal plan</a>
+        <a class="tool" href="#pantry"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 2h10v3H7zM6 6h12l1 3v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9zm3 6v5h6v-5z"/></svg>Pantry · What can I make?</a>
+      </nav>
       <div class="chips" role="group" aria-label="Sort">
-        ${[['new', 'Newest'], ['az', 'A to Z'], ['cooked', 'Most cooked'], ['shiny', 'Shiny']].map(([k, l]) => `<button class="chip" data-sort="${k}" aria-pressed="${sort === k}">${l}</button>`).join('')}
+        ${[['new', 'Newest'], ['az', 'A to Z'], ['cooked', 'Most cooked'], ['rated', 'Top rated'], ['shiny', 'Shiny']].map(([k, l]) => `<button class="chip" data-sort="${k}" aria-pressed="${sort === k}">${l}</button>`).join('')}
       </div>
       ${filterPanel()}
       ${bookHtml(list, q)}
@@ -241,7 +257,7 @@
     return `<button class="sticker" data-id="${esc(r.id)}" style="--i:${Math.min(i, 24)}">
       ${disc(r, '', (hash(r.id) % 15) - 7)}
       <span class="name">${esc(r.title)}</span>
-      <span class="meta">${esc([mins ? U.fmtMinutes(mins) : '', r.cooked ? `cooked ${r.cooked}×` : ''].filter(Boolean).join(' · ') || r.site || '')}</span>
+      <span class="meta">${r.rating ? `<span class="mstars" aria-label="${r.rating} stars">${'★'.repeat(r.rating)}</span> ` : ''}${esc([mins ? U.fmtMinutes(mins) : '', r.cooked ? `cooked ${r.cooked}×` : ''].filter(Boolean).join(' · ') || r.site || '')}</span>
     </button>`;
   }
 
@@ -426,6 +442,7 @@
               ${r.cuisine ? `<span class="fact">${esc(r.cuisine)}</span>` : ''}
               <span class="fact">${r.ingredients.length} ingredients · ${r.steps.length} steps</span>
             </div></div></div>
+        <div class="rate" role="group" aria-label="Your rating">${[1, 2, 3, 4, 5].map(n => `<button class="star ${(r.rating || 0) >= n ? 'on' : ''}" data-rate="${n}" aria-label="${n} star${n === 1 ? '' : 's'}" aria-pressed="${(r.rating || 0) === n}">★</button>`).join('')}<span class="ratehint">${r.rating ? 'Your rating' : 'Tap to rate'}</span></div>
         <div class="progress"><span>${cooked >= SHINY_AT ? `Shiny! Cooked ${cooked} times` : `Cooked ${cooked} time${cooked === 1 ? '' : 's'} · ${toShiny} more to go shiny`}</span>
           <span class="track"><i style="width:${Math.min(100, cooked / SHINY_AT * 100)}%"></i></span></div>
       </div></header>
@@ -446,6 +463,10 @@
           <div><h2>Ingredients</h2><ul class="ings">${ingHtml || '<li>No ingredients found on the page.</li>'}</ul></div>
           <div><h2>Steps</h2><ol class="steps">${stepHtml || '<li>No steps found on the page.</li>'}</ol></div>
         </div>
+        <div class="notesbox"><label for="r-notes"><h2>My notes</h2></label>
+          <textarea id="r-notes" rows="3" placeholder="Your own notes: swaps, oven quirks, what the family said" maxlength="4000">${esc(r.notes || '')}</textarea>
+          <span class="hint" id="notes-st" aria-live="polite"></span></div>
+        ${window.SnagNutrition ? window.SnagNutrition.html(r, esc) : ''}
         <div class="sortinto">
           <div class="sorthead"><span class="glabel">Sort into</span>
             ${(r.tags || []).length ? (r.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join('') : '<span class="hint">Tap a group below to file this recipe.</span>'}</div>
@@ -465,12 +486,15 @@
           <button class="cta cookbtn" id="cookmode" ${r.steps.length ? '' : 'disabled'}>Cook mode</button>
           <button class="cta" id="cooked">I cooked it!</button>
           <button class="ghost" id="shop">${onList ? '✓ On the grocery list' : 'Add to grocery list'}</button>
+          <button class="ghost" id="plan">Plan it</button>
           <button class="ghost" id="share">Share recipe</button>
+          <button class="ghost" id="print">Print</button>
+          <button class="ghost" id="edit">Edit recipe</button>
           <button class="ghost" id="clear">Clear ticks</button>
           <button class="ghost" id="del">Delete sticker</button>
         </div>
         <p class="note"><button class="linkbtn" id="problem">Problem with this recipe?</button></p>
-        <p class="note">${r.method === 'page-text' ? 'This page had no recipe data, so Snag read the page text. Check the list looks right.' : r.method === 'selection' ? 'Snagged from the text you selected.' : 'Snagged from the recipe data on the page.'} Grams are converted from cups using typical weights.</p>
+        <p class="note">${r.method === 'video' ? `Snagged from the ${esc(r.video || 'video')} description${r.spoken ? '; the steps come from what was said in the video, so check them' : ''}.` : r.method === 'photo' ? 'Read from a photo. Check the words; tap Edit recipe to fix any.' : r.method === 'by-hand' ? 'Typed in by hand.' : r.method === 'page-text' ? 'This page had no recipe data, so Snag read the page text. Check the list looks right.' : r.method === 'selection' ? 'Snagged from the text you selected.' : 'Snagged from the recipe data on the page.'} Grams are converted from cups using typical weights.</p>
       </div></section>`;
 
     document.getElementById('back').onclick = closePop;
@@ -528,6 +552,20 @@
       else { await SHOP.add([id], factorOf); shopIds.add(id); toast('Added to the grocery list'); }
       renderRecipe(id);
     };
+    card.querySelectorAll('[data-rate]').forEach(b => b.onclick = async () => {
+      const c = cur(id); if (!c) return;
+      const n = +b.dataset.rate; c.rating = c.rating === n ? 0 : n;
+      await save(c); renderRecipe(id);
+      toast(c.rating ? `Rated ${c.rating} star${c.rating === 1 ? '' : 's'}` : 'Rating cleared');
+    });
+    const notes = card.querySelector('#r-notes'); let notesTimer;
+    notes.oninput = () => {
+      clearTimeout(notesTimer);
+      notesTimer = setTimeout(async () => { const c = cur(id); if (!c) return; c.notes = notes.value.slice(0, 4000); await save(c); const st = card.querySelector('#notes-st'); if (st) st.textContent = 'Saved'; }, 700);
+    };
+    document.getElementById('edit').onclick = () => { location.hash = 'edit=' + encodeURIComponent(id); };
+    document.getElementById('print').onclick = () => { const c = cur(id); if (c) window.SnagPrint.choose(c, { factor, mode: view.mode }); };
+    document.getElementById('plan').onclick = () => { const c = cur(id); if (c) window.SnagPlanner.pickDay({ toast }, id, c.title); };
     document.getElementById('share').onclick = async () => { const c = cur(id); if (c) SHARE.send(await SHARE.link([c]), c.title, toast, 'recipe'); };
     app.querySelectorAll('[data-setcol]').forEach(b => b.onclick = async () => {
       const c = cur(id); if (!c) return;
@@ -601,12 +639,44 @@
     } catch (err) { toast('That file isn’t a Snag backup.'); }
   }
 
+  // Add a recipe / Edit recipe (RCP-039): new recipes go in like a snag; edits keep ticks, cooks and tags.
+  async function saveOwn(rec, id) {
+    if (id) {
+      const c = cur(id); if (!c) return id;
+      const ingChanged = JSON.stringify(c.ingredients) !== JSON.stringify(rec.ingredients);
+      const stepsChanged = JSON.stringify(c.steps) !== JSON.stringify(rec.steps);
+      const keepNut = !rec.nutrition && c.nutrition && !c.nutrition.byHand ? c.nutrition : rec.nutrition;
+      const site = rec.url && rec.url === c.url ? c.site : rec.site;
+      Object.assign(c, rec, { method: c.method, site });
+      if (keepNut) c.nutrition = keepNut; else delete c.nutrition;
+      if (ingChanged) c.checked = [];
+      if (stepsChanged) c.doneSteps = [];
+      await save(c);
+      toast('Saved');
+      return id;
+    }
+    const { saved } = await window.SnagStore.saveRecipe(rec);
+    recipes = (await chrome.storage.local.get('recipes')).recipes || [];
+    scheduleSync(500);
+    toast('Added to your Sticker Book');
+    return saved.id;
+  }
+  // Phone app: "From a link" in Add a recipe.
+  async function snagLink(url) {
+    const msg = await WEB.snagLink(url);
+    await load(); render();
+    await WEB.afterRender(msg, toast);
+    if (msg && msg.snagged) scheduleSync(500);
+  }
+
   function render() {
     document.querySelectorAll('.sheet').forEach(x => x.remove()); // a share sheet never outlives its page
     if (COOK.isOpen() && !route()) COOK.close();
     if (HELP.isRoute(location.hash)) { lastRecipe = null; hidePop(); return HELP.render(app, toast); }
     if (SETTINGS.isRoute(location.hash)) { lastRecipe = null; hidePop(); return SETTINGS.render(app); }
-    if (SHOP.isRoute(location.hash)) { lastRecipe = null; hidePop(); window.scrollTo(0, 0); return SHOP.render(app, { recipes: () => recipes, factorOf, web: !!WEB, toast, confirm: confirmBox }); }
+    const ctx = { recipes: () => recipes, factorOf, web: !!WEB, toast, confirm: confirmBox, synced: !!dropbox, account: dropbox && dropbox.account, saveRecipe: saveOwn, snagLink };
+    if (SHOP.isRoute(location.hash)) { lastRecipe = null; hidePop(); if (!app.querySelector('.grocery')) window.scrollTo(0, 0); return SHOP.render(app, ctx); }
+    for (const P of PAGES) if (P.isRoute(location.hash)) { lastRecipe = null; hidePop(); if (P !== EDIT && !app.querySelector('.planner, .pantry')) window.scrollTo(0, 0); return P.render(app, ctx); }
     if (SHARE.isRoute(location.hash)) { lastRecipe = null; hidePop(); return SHARE.renderViewer(app, { recipes: () => recipes, web: !!WEB, toast, reload: load }); }
     if (WEB && /^#(setup|paste)$/.test(location.hash)) hidePop();
     if (WEB && location.hash === '#setup') { lastRecipe = null; return WEB.renderSetup(app, toast); }

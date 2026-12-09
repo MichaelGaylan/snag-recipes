@@ -13,7 +13,7 @@ const CODE = fs.readFileSync(process.argv[2], 'utf8');
     const req = route.request(); const url = req.url(); const h = req.headers();
     const arg = h['dropbox-api-arg'] ? JSON.parse(h['dropbox-api-arg']) : null;
     const json = (status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-    if (url.endsWith('/files/list_folder')) return json(200, { entries: [...files].map(([p, f]) => ({ '.tag': 'file', name: p.split('/').pop(), path_lower: p, rev: f.rev })), has_more: false });
+    if (url.endsWith('/files/list_folder')) return json(200, { entries: [...files].filter(([p]) => p.startsWith(JSON.parse(req.postData()).path.toLowerCase() + '/')).map(([p, f]) => ({ '.tag': 'file', name: p.split('/').pop(), path_lower: p, rev: f.rev })), has_more: false });
     if (url.endsWith('/files/upload')) { const r = 'r' + (++rev); files.set(arg.path.toLowerCase(), { body: req.postData(), rev: r }); return json(200, { rev: r }); }
     if (url.endsWith('/files/download')) { const f = files.get(arg.path.toLowerCase()); return f ? route.fulfill({ status: 200, body: f.body }) : json(409, { error_summary: 'path/not_found/' }); }
     if (url.endsWith('/files/delete_v2')) { files.delete(JSON.parse(req.postData()).path.toLowerCase()); return json(200, {}); }

@@ -64,7 +64,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('ok -'
     await page.screenshot({ path: `${OUT}/${name}-4b-share.png` });
     await page.click('#foldbtn-about'); await page.waitForTimeout(300);
     ok(JSON.stringify(await open()) === '["about"]', name + ': About opens, Help closes');
-    ok((await page.textContent('[data-fold="about"]')).includes('0.11.1'), name + ': About shows the version');
+    ok((await page.textContent('[data-fold="about"]')).includes('0.12.0'), name + ': About shows the version');
     await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}/${name}-5-about.png` });
     await page.click('#foldbtn-about'); await page.waitForTimeout(200);

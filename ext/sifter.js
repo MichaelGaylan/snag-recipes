@@ -91,8 +91,30 @@
       diet: clean(asArray(n.suitableForDiet).map(d => String(d).replace(/^https?:\/\/schema\.org\//, '').replace(/Diet$/, '').replace(/([a-z])([A-Z])/g, '$1 $2')).join(', ')),
       cuisine: clean(asArray(n.recipeCuisine).join(', ')),
       ingredients: asArray(n.recipeIngredient || n.ingredients).map(clean).filter(Boolean),
-      steps: stepsFrom(n.recipeInstructions)
+      steps: stepsFrom(n.recipeInstructions),
+      nutrition: nutritionFrom(n.nutrition)
     };
+  }
+
+  // Nutrition the site printed (RCP-041): schema.org NutritionInformation, per serving.
+  const NUTR = { calories: 'calories', proteinContent: 'protein', fatContent: 'fat', saturatedFatContent: 'satFat', carbohydrateContent: 'carbs', fiberContent: 'fiber', sugarContent: 'sugar', sodiumContent: 'sodium' };
+  function nutritionFrom(n) {
+    n = asArray(n)[0];
+    if (!n || typeof n !== 'object') return null;
+    const out = {};
+    for (const [k, f] of Object.entries(NUTR)) {
+      const v = clean(asArray(n[k])[0]);
+      const m = v.match(/[\d.,]+/);
+      if (!m) continue;
+      let x = parseFloat(m[0].replace(',', '.'));
+      if (isNaN(x)) continue;
+      if (f === 'sodium' && /\bg\b/i.test(v) && !/mg/i.test(v)) x *= 1000; // grams of sodium → mg
+      if (f === 'calories' && /kj/i.test(v) && !/kcal|cal/i.test(v)) x /= 4.184;
+      out[f] = Math.round(x * 10) / 10;
+    }
+    if (out.calories == null && out.protein == null) return null;
+    out.servingSize = clean(n.servingSize).slice(0, 60);
+    return out;
   }
 
   function fromJsonLd() {
@@ -226,8 +248,206 @@
     return clean(m ? m.content : location.hostname.replace(/^www\./, ''));
   }
 
+  // ---------- Plain text into a recipe (RCP-037/038/039) ----------
+  // Used for photos read by the camera, pasted text and video descriptions. Lines that look like
+  // amounts are ingredients; numbered or long lines are steps; headings switch between the two.
+  const SKIP_HEAD = /^(notes?|tips?|nutrition( facts)?|equipment|storage|serving suggestions?|follow|subscribe|music|links?|shop|affiliate|disclaimer|chapters?|timestamps?)\b/i;
+  const JUNK = /(https?:\/\/|www\.|@\w|subscribe|follow (me|us)|link in bio|affiliate|#\w+\s*#\w+|^\d{1,2}:\d{2}\b|patreon|instagram|tiktok|facebook|business inquiries|sponsored|use code)/i;
+  const QTY_ANY = /^([\d¼½¾⅓⅔⅛⅜⅝⅞]|a |an |one |two |three |four |five |six |half |pinch|dash|handful|splash|salt\b|pepper\b|zest|juice of)/i;
+  const UNIT_WORD = /\b(cups?|tbsp|tablespoons?|tsp|teaspoons?|oz|ounces?|lbs?|pounds?|g|grams?|kg|ml|l|liters?|litres?|cloves?|cans?|sticks?|pinch|slices?|bunch|pieces?)\b/i;
+  function textLines(text) {
+    return String(text || '').replace(/\r/g, '').replace(/([.!?])\s+(\d{1,2}[.)]\s)/g, '$1\n$2').split(/\n|\s+[•·▪◦]\s+/)
+      .filter(l => !JUNK.test(l) || /^\s*[\d¼½¾]/.test(l)).map(l => l.replace(/(^|\s)#[\w-]+/g, ' '))
+      .map(l => l.replace(/^[^\p{L}\p{N}¼½¾⅓⅔⅛⅜⅝⅞(]+/u, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  }
+  function fromText(text, givenTitle, opts) {
+    const wraps = !!(opts && opts.wraps); // photos break long lines in two
+    const lines = textLines(text);
+    const ingredients = [], steps = [];
+    let mode = '', title = '', seenHead = false, servings = null;
+    const isStepNum = (l) => /^(step\s*)?\d{1,2}\s*[.):]\s*\S/i.test(l) && !UNIT_WORD.test(l.split(/\s+/).slice(0, 3).join(' '));
+    for (let l of lines) {
+      if (JUNK.test(l) && !/^[\d¼½¾]/.test(l)) continue;
+      const sv = l.match(/^(?:serves|servings|makes|yields?)\s*:?\s*(\d{1,3})\b/i);
+      if (sv && l.length < 40 && mode !== 's') { servings = +sv[1]; continue; }
+      const head = l.replace(/[:\-–—]+$/, '').trim();
+      const rest = l.includes(':') ? l.slice(l.indexOf(':') + 1).trim() : '';
+      if (head.length < 40 && ING_HEAD.test(head) || /^ingredients?\s*:/i.test(l)) { mode = 'i'; seenHead = true; if (rest) ingredients.push(rest); continue; }
+      if (head.length < 40 && STEP_HEAD.test(head) || /^(instructions|directions|method)\s*:/i.test(l)) { mode = 's'; seenHead = true; if (rest) steps.push(rest); continue; }
+      if (head.length < 40 && SKIP_HEAD.test(head)) { mode = 'x'; continue; }
+      if (mode === 'x') continue;
+      if (/^for the\b.{2,40}:?$/i.test(l) && l.length < 50) { if (mode === 's') steps.push('— ' + l.replace(/:$/, '')); continue; }
+      const qty = QTY_ANY.test(l) && l.length < 110;
+      if (mode === 'i') {
+        // Words from the line above that wrapped onto this one (common in photos).
+        if (wraps && ingredients.length && /^[a-z(]/.test(l) && !qty && l.length < 50) { ingredients[ingredients.length - 1] += ' ' + l; continue; }
+        if (isStepNum(l) && l.length > 60) { mode = 's'; steps.push(l.replace(/^(step\s*)?\d+\s*[.):]\s*/i, '')); continue; }
+        ingredients.push(l); continue;
+      }
+      if (mode === 's') {
+        if (isStepNum(l) || !steps.length || /[.!?)]$/.test(steps[steps.length - 1])) steps.push(l.replace(/^(step\s*)?\d+\s*[.):]\s*/i, ''));
+        else steps[steps.length - 1] += ' ' + l;
+        continue;
+      }
+      // No heading yet: guess from the line itself.
+      if (!title && !givenTitle && !qty && l.length < 70 && !ingredients.length && !/[.?]$/.test(l)) { title = l; continue; }
+      if (qty && (UNIT_WORD.test(l) || l.length < 50)) ingredients.push(l);
+      else if (isStepNum(l)) steps.push(l.replace(/^(step\s*)?\d+\s*[.):]\s*/i, ''));
+      else if (ingredients.length && l.length > 25) { mode = 's'; steps.push(l); }
+    }
+    return {
+      title: clean(givenTitle || title).slice(0, 120),
+      ingredients: ingredients.map(clean).filter(x => x && x.length < 300).slice(0, 120),
+      steps: steps.map(t => ({ text: clean(t.replace(/^— /, '')), section: '' })).filter(s => s.text.length > 2).slice(0, 80),
+      servings,
+      sawHeadings: seenHead
+    };
+  }
+  window.__snagParseText = fromText;
+
+  // ---------- Videos: YouTube, TikTok, Instagram (RCP-038) ----------
+  // Most cooking videos put the recipe in the description; the spoken words (captions) can fill in steps.
+  const VIDEO_HOST = /(^|\.)(youtube\.com|youtu\.be|tiktok\.com|instagram\.com)$/i;
+  const metaRaw = (doc, k) => { const m = doc.querySelector(`meta[property="${k}"], meta[name="${k}"]`); return m ? String(m.getAttribute('content') || '') : ''; };
+  const meta = (doc, k) => clean(metaRaw(doc, k));
+  function jsonAfter(src, marker) {
+    const i = src.indexOf(marker); if (i < 0) return null;
+    const start = src.indexOf('{', i); if (start < 0) return null;
+    let depth = 0, inStr = false, q = '';
+    for (let j = start; j < src.length; j++) {
+      const c = src[j];
+      if (inStr) { if (c === '\\') j++; else if (c === q) inStr = false; continue; }
+      if (c === '"' || c === "'") { inStr = true; q = c; continue; }
+      if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) { try { return JSON.parse(src.slice(start, j + 1)); } catch (e) { return null; } }
+    }
+    return null;
+  }
+  function youtubeId(loc) {
+    const u = new URL(loc.href);
+    if (/youtu\.be$/.test(u.hostname)) return u.pathname.slice(1);
+    const m = u.pathname.match(/\/(shorts|live|embed)\/([\w-]{6,})/);
+    return m ? m[2] : u.searchParams.get('v') || '';
+  }
+  function videoInfo(doc, loc) {
+    const host = loc.hostname;
+    const info = { kind: '', title: '', text: '', image: meta(doc, 'og:image'), captions: [], fresh: true };
+    if (/youtube\.com|youtu\.be/.test(host)) {
+      info.kind = 'YouTube';
+      const id = youtubeId(loc);
+      let pr = null;
+      for (const s of doc.querySelectorAll('script:not([src])')) { if (s.textContent.includes('ytInitialPlayerResponse')) { pr = jsonAfter(s.textContent, 'ytInitialPlayerResponse'); if (pr) break; } }
+      const vd = pr && pr.videoDetails;
+      if (vd && (!id || vd.videoId === id)) {
+        info.title = clean(vd.title); info.text = String(vd.shortDescription || '');
+        try { info.captions = (pr.captions.playerCaptionsTracklistRenderer.captionTracks || []).map(t => ({ url: t.baseUrl, lang: t.languageCode, auto: t.kind === 'asr' })); } catch (e) {}
+      } else {
+        info.fresh = !id; // the page moved on to another video without reloading
+        const d = doc.querySelector('#description-inline-expander, ytd-text-inline-expander, #description');
+        info.text = d ? (d.innerText || d.textContent || '') : meta(doc, 'og:description');
+        const h = doc.querySelector('h1.ytd-watch-metadata, #title h1, h1');
+        info.title = clean(h ? h.textContent : '') || meta(doc, 'og:title');
+      }
+      if (id) info.image = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
+      info.title = info.title || meta(doc, 'og:title') || clean(doc.title).replace(/ - YouTube$/, '');
+      if (!info.text) info.text = metaRaw(doc, 'og:description');
+    } else if (/tiktok\.com/.test(host)) {
+      info.kind = 'TikTok';
+      const s = doc.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__') || doc.getElementById('SIGI_STATE');
+      let item = null;
+      try {
+        const j = JSON.parse(s.textContent);
+        item = (j.__DEFAULT_SCOPE__ && j.__DEFAULT_SCOPE__['webapp.video-detail'] && j.__DEFAULT_SCOPE__['webapp.video-detail'].itemInfo.itemStruct) || (j.ItemModule && Object.values(j.ItemModule)[0]);
+      } catch (e) {}
+      if (item) {
+        info.text = String(item.desc || '');
+        try { info.captions = ((item.video && item.video.subtitleInfos) || []).filter(x => /^en/i.test(x.LanguageCodeName || '')).map(x => ({ url: x.Url, lang: 'en', vtt: true })); } catch (e) {}
+      }
+      if (!info.text) info.text = metaRaw(doc, 'og:description') || metaRaw(doc, 'description');
+      info.title = meta(doc, 'og:title') || clean(doc.title).replace(/ \| TikTok$/, '');
+    } else if (/instagram\.com/.test(host)) {
+      info.kind = 'Instagram';
+      // og:description looks like: 12K likes, 80 comments - cook on May 1, 2026: "caption…"
+      const d = metaRaw(doc, 'og:description') || metaRaw(doc, 'description');
+      const m = d.match(/:\s*["“]([\s\S]+)["”]\.?\s*$/);
+      info.text = m ? m[1] : d;
+      const h = doc.querySelector('h1');
+      if (h && h.textContent.length > info.text.length) info.text = h.innerText || h.textContent;
+      info.title = ''; // the caption's first line is the best name
+    }
+    info.text = String(info.text || '').replace(/\\n/g, '\n');
+    return info;
+  }
+  // A short, tidy title from the video's own title: drop hashtags and "| channel".
+  const videoTitle = (t) => clean(String(t || '').replace(/#\w+/g, '').replace(/\s[|–-]\s.*$/, '').replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, '')).slice(0, 100) || 'Video recipe';
+  // Spoken words into steps: a few sentences each.
+  function stepsFromSpeech(words) {
+    const text = clean(words).replace(/\[(music|applause|laughter)\]/gi, '');
+    if (text.split(' ').length < 25) return [];
+    const sentences = text.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [text];
+    const out = []; let cur = '';
+    for (const s of sentences) {
+      for (const piece of s.length > 260 ? s.match(/(\S+\s*){1,40}/g) : [s]) {
+        cur += piece;
+        if (cur.split(' ').length > 28) { out.push(clean(cur)); cur = ''; }
+      }
+    }
+    if (clean(cur)) out.push(clean(cur));
+    return out.slice(0, 40).map(t => ({ text: t.charAt(0).toUpperCase() + t.slice(1), section: '' }));
+  }
+  function videoRecipe(info, loc, speech) {
+    const r = fromText(info.text, info.title ? videoTitle(info.title) : '');
+    if (!r.title) r.title = info.kind + ' recipe';
+    let spoken = false;
+    if (!r.steps.length && speech) { r.steps = stepsFromSpeech(speech); spoken = !!r.steps.length; }
+    if (!r.ingredients.length && !r.steps.length) return null;
+    delete r.sawHeadings;
+    r.image = info.image || '';
+    r.video = info.kind;
+    r.spoken = spoken;
+    r.description = clean(info.text).slice(0, 300);
+    r.url = loc.href.split('#')[0];
+    r.site = info.kind;
+    r.method = 'video';
+    return r;
+  }
+  // Captions: YouTube timed text (json3) or TikTok WebVTT. Best effort: some videos have none.
+  async function captionText(tracks) {
+    const t = tracks.find(x => /^en/.test(x.lang || '') && !x.auto) || tracks.find(x => /^en/.test(x.lang || '')) || tracks[0];
+    if (!t || !t.url) return '';
+    try {
+      if (t.vtt) {
+        const v = await (await fetch(t.url)).text();
+        return v.split('\n').filter(l => l && !/-->|^WEBVTT|^\d+$/.test(l)).join(' ');
+      }
+      const j = await (await fetch(t.url + (t.url.includes('fmt=') ? '' : '&fmt=json3'))).json();
+      return (j.events || []).map(e => (e.segs || []).map(s => s.utf8).join('')).join(' ').replace(/\s+/g, ' ');
+    } catch (e) { return ''; }
+  }
+  // On the computer: read the video page fresh if it changed videos, and fetch its captions.
+  window.__snagVideo = async (selectionText) => {
+    let info = videoInfo(document, location);
+    if (!info.fresh || (!info.text && info.kind === 'YouTube')) {
+      try {
+        const html = await (await fetch(location.href, { credentials: 'include' })).text();
+        info = videoInfo(new DOMParser().parseFromString(html, 'text/html'), location);
+      } catch (e) {}
+    }
+    let r = videoRecipe(info, location, '');
+    if ((!r || !r.steps.length) && info.captions.length) r = videoRecipe(info, location, await captionText(info.captions)) || r;
+    if (!r && selectionText) return window.__snagSift(selectionText);
+    if (r) { r.ingredients = r.ingredients.slice(0, 120); r.stats = { skippedWords: 0, ads: 0 }; }
+    return r;
+  };
+  window.__snagIsVideo = () => VIDEO_HOST.test(location.hostname);
+
   window.__snagSift = (selectionText) => {
     let r = null, method = '';
+    if (VIDEO_HOST.test(location.hostname)) {
+      let v = null;
+      try { v = videoRecipe(videoInfo(document, location), location, ''); } catch (e) { v = null; }
+      if (v) { v.stats = { skippedWords: 0, ads: 0 }; return v; }
+    }
     const tries = [
       ['recipe-data', fromJsonLd],
       ['recipe-data', fromMicrodata],

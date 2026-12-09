@@ -1,5 +1,7 @@
 // Snag grocery list (RCP-008): pick recipes, get one merged shopping list with tick boxes, grouped by aisle.
-// The list is kept on this device only (storage key "grocery"); nothing is sent anywhere.
+// Kept in storage "grocery". With Dropbox connected it syncs as Apps/<app>/lists/grocery.json, so everyone
+// signed in to the same Dropbox (a family) shares one list, refreshed every few seconds while it is open (RCP-043).
+// Items in the pantry are left off (RCP-040). Shop online opens Instacart or Walmart searches, one item at a time.
 (() => {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const U = window.SnagUnits;
@@ -7,7 +9,19 @@
   const blank = () => ({ picks: [], ticked: [], extra: [] });
 
   async function get() { const d = await chrome.storage.local.get(KEY); const g = d[KEY] || blank(); g.picks = g.picks || []; g.ticked = g.ticked || []; g.extra = g.extra || []; return g; }
-  async function put(g) { g.updatedAt = new Date().toISOString(); await chrome.storage.local.set({ [KEY]: g }); }
+  let lastPut = '';
+  async function put(g) {
+    g.updatedAt = lastPut = new Date().toISOString();
+    await chrome.storage.local.set({ [KEY]: g });
+    if (window.SnagSync && window.SnagSync.soon) window.SnagSync.soon();
+  }
+  const isMine = (v) => !v || v.updatedAt === lastPut;
+  // From the meal plan: each recipe at the servings for how many times it is planned.
+  async function addPlanned(list) {
+    const g = await get();
+    for (const { id, factor } of list) { const p = g.picks.find(x => x.id === id); if (p) p.factor = factor; else g.picks.push({ id, factor }); }
+    await put(g);
+  }
   async function add(ids, factorOf) {
     const g = await get(); let n = 0;
     for (const id of ids) { if (g.picks.some(p => p.id === id)) continue; g.picks.push({ id, factor: (factorOf && factorOf(id)) || 1 }); n++; }
@@ -48,7 +62,7 @@
   const showWt = (g) => g >= 453 ? U.nice(g / 453.592) + ' lb' : U.nice(g / 28.3495) + ' oz';
   const showMetric = (n, kind) => kind === 'metric-wt' ? (n >= 1000 ? Math.round(n / 100) / 10 + ' kg' : Math.round(n) + ' g') : (n >= 1000 ? Math.round(n / 100) / 10 + ' l' : Math.round(n) + ' ml');
 
-  function build(recipes, g) {
+  function build(recipes, g, pantryItems) {
     const items = new Map();
     for (const p of g.picks) {
       const r = recipes.find(x => x.id === p.id); if (!r) continue;
@@ -56,6 +70,7 @@
         if (/^\s*(for the|to serve|garnish)\b.*:\s*$/i.test(line) || !line.trim()) continue;
         const q = U.parse(line);
         const name = nameOf(q.qty == null ? line : q.rest);
+        if (/^(cold |warm |hot |boiling |lukewarm |tap )?water$/i.test(name)) continue; // nobody buys tap water
         const kind = q.qty == null ? 'none' : q.unit ? q.unit.kind : 'count';
         const k = keyOf(name) + '|' + kind;
         let it = items.get(k);
@@ -87,6 +102,10 @@
       }
       return { key: it.key, name: it.name, amount, aisle: it.aisle, from: [...it.from] };
     });
+    if (pantryItems && pantryItems.length && window.SnagPantry) {
+      const pk = window.SnagPantry.pantryKeys(pantryItems);
+      out.forEach(it => { it.have = window.SnagPantry.covers(pk, it.key.split('|')[0]); });
+    }
     g.extra.forEach((t, i) => out.push({ key: 'extra|' + t.toLowerCase(), name: t, amount: '', aisle: 'My extras', from: [], extra: i }));
     out.sort((a, b) => AISLE_ORDER.indexOf(a.aisle) - AISLE_ORDER.indexOf(b.aisle) || a.name.localeCompare(b.name));
     return out;
@@ -96,7 +115,7 @@
     const lines = ['Grocery list', ''];
     let aisle = '';
     for (const it of list) {
-      if (ticked.has(it.key)) continue;
+      if (ticked.has(it.key) || it.have) continue;
       if (it.aisle !== aisle) { if (aisle) lines.push(''); aisle = it.aisle; lines.push(aisle); }
       lines.push('☐ ' + (it.amount ? it.amount + ' ' : '') + it.name);
     }
@@ -104,7 +123,7 @@
   }
 
   // ---------- The page (#groceries) ----------
-  let picking = false, pickQuery = '';
+  let picking = false, pickQuery = '', live = null;
   const isRoute = (h) => /^#groceries$/.test(h);
 
   async function render(app, ctx) {
@@ -112,7 +131,9 @@
     const g = await get();
     const recipes = ctx.recipes();
     g.picks = g.picks.filter(p => recipes.some(r => r.id === p.id));
-    const list = build(recipes, g);
+    const pantry = window.SnagPantry ? (await window.SnagPantry.get()).items : [];
+    const all = build(recipes, g, pantry);
+    const list = all.filter(it => !it.have), had = all.filter(it => it.have);
     const ticked = new Set(g.ticked);
     const left = list.filter(it => !ticked.has(it.key)).length;
     let aisle = '';
@@ -139,14 +160,27 @@
       </section>
       <section class="gcard">
         <div class="ghead"><h2>Shopping list</h2><span class="hint">${list.length ? `${left} of ${list.length} to get` : ''}</span></div>
-        ${list.length ? rows : '<p class="hint">Nothing on the list yet.</p>'}
+        ${list.length ? rows : `<p class="hint">${had.length ? 'You have everything already!' : 'Nothing on the list yet.'}</p>`}
+        ${had.length ? `<details class="gpantry"><summary>Already in your pantry (${had.length})</summary><ul class="glist">${had.map(it => `<li><span>${it.amount ? `<b>${esc(it.amount)}</b> ` : ''}${esc(it.name)}</span><button class="ghost small" data-gout="${esc(it.name)}">I'm out of it</button></li>`).join('')}</ul></details>` : ''}
         <form id="g-add" class="newtag"><label class="sr" for="g-extra">Add your own item</label><input id="g-extra" maxlength="60" placeholder="Add something else, like paper towels"><button class="db-btn" type="submit">Add</button></form>
         <div class="row gbtns">
           ${list.length ? '<button class="cta small" id="g-share">Share list</button>' : ''}
-          ${ticked.size ? '<button class="ghost" id="g-untick">Clear ticks</button>' : ''}
+          <button class="ghost" id="g-untick" ${ticked.size ? '' : 'hidden'}>Clear ticks</button>
+          ${window.SnagPantry ? `<button class="ghost" id="g-topantry" ${ticked.size ? '' : 'hidden'}>Put ticked in my pantry</button>` : ''}
           ${list.length ? '<button class="ghost" id="g-new">Start a new list</button>' : ''}
         </div>
-        <p class="hint">Amounts are added up where they match (cups and spoons together). The list is kept on ${ctx.web ? 'this device' : 'this computer'} only.</p>
+        <p class="hint">Amounts are added up where they match (cups and spoons together).</p>
+      </section>
+      ${left ? `<section class="gcard">
+        <div class="ghead"><h2>Shop online</h2></div>
+        <div class="row gbtns"><button class="cta small storebtn insta" data-store="instacart">Instacart</button><button class="cta small storebtn wal" data-store="walmart">Walmart</button></div>
+        <p class="hint">Snag opens the store's search for each item on the list, one tap per item, and you add what you want to your cart there.</p>
+      </section>` : ''}
+      <section class="gcard family">
+        <div class="ghead"><h2>Share with family</h2>${ctx.synced ? '<span class="live"><i></i>Live</span>' : ''}</div>
+        ${ctx.synced ? `<p>Everyone whose Snag is signed in to this Dropbox${ctx.account ? ` (<b>${esc(ctx.account)}</b>)` : ''} sees this same list. Ticks and new items show up on the other phones within a few seconds while the list is open.</p>
+          <p class="hint" id="g-synced">${g.updatedAt ? 'Last change ' + new Date(g.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</p>`
+          : `<p>Connect Dropbox (at the bottom of the Sticker Book) and sign in to the same Dropbox on each family phone. Then everyone shares one list that updates by itself. Without it, the list stays on ${ctx.web ? 'this device' : 'this computer'}; "Share list" still sends it as a text.</p>`}
       </section>
     </div>`;
     const again = () => render(app, ctx);
@@ -158,6 +192,7 @@
     app.querySelectorAll('[data-gk]').forEach(cb => cb.onchange = async () => {
       const x = await get(); const s = new Set(x.ticked); cb.checked ? s.add(cb.dataset.gk) : s.delete(cb.dataset.gk); x.ticked = [...s]; await put(x);
       cb.closest('label').classList.toggle('done', cb.checked);
+      app.querySelectorAll('#g-untick, #g-topantry').forEach(b => { b.hidden = !x.ticked.length; });
       const h = app.querySelector('.ghead .hint'); if (h) h.textContent = `${list.length - x.ticked.filter(k => list.some(i => i.key === k)).length} of ${list.length} to get`;
     });
     app.querySelectorAll('[data-gx]').forEach(b => b.onclick = async () => { const x = await get(); x.extra.splice(+b.dataset.gx, 1); await put(x); again(); });
@@ -168,9 +203,45 @@
       if (navigator.share && ctx.web) { try { await navigator.share({ title: 'Grocery list', text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(text); ctx.toast('List copied. Paste it into a text or email.'); } catch (e) { ctx.toast('Could not copy the list.'); }
     };
+    const tp = app.querySelector('#g-topantry');
+    if (tp) tp.onclick = async () => {
+      const x = await get(); const names = list.filter(it => x.ticked.includes(it.key) && it.extra == null).map(it => it.name);
+      const n = await window.SnagPantry.addItems(names);
+      x.ticked = x.ticked.filter(k => !list.some(it => it.key === k && it.extra == null)); await put(x);
+      ctx.toast(n ? `${n} item${n === 1 ? '' : 's'} put in your pantry` : 'Those are already in your pantry'); again();
+    };
+    app.querySelectorAll('[data-gout]').forEach(b => b.onclick = async () => { await window.SnagPantry.removeItem(b.dataset.gout); again(); });
+    app.querySelectorAll('[data-store]').forEach(b => b.onclick = async () => storeSheet(b.dataset.store, list.filter(it => !new Set((g.ticked)).has(it.key)), ctx));
+    // Family list: fetch the others' changes every few seconds while this page is open.
+    clearInterval(live);
+    if (ctx.synced && window.SnagSync.syncLists) live = setInterval(() => { if (!isRoute(location.hash) || document.hidden) { if (!isRoute(location.hash)) clearInterval(live); return; } window.SnagSync.syncLists(); }, 8000);
     const un = app.querySelector('#g-untick'); if (un) un.onclick = async () => { const x = await get(); x.ticked = []; await put(x); again(); };
     const nw = app.querySelector('#g-new'); if (nw) nw.onclick = () => ctx.confirm('Start a new grocery list?', 'The recipes, ticks and your own items come off the list. The recipes stay in your Sticker Book.', 'Start new list', async () => { await put(blank()); picking = false; again(); });
   }
 
-  window.SnagGrocery = { render, isRoute, add, remove, has, build, nameOf, keyOf, aisleOf };
+  // ---------- Shop online ----------
+  // Instacart and Walmart don't let a free app fill a cart, so Snag opens each item's search in the store.
+  const STORES = {
+    instacart: { name: 'Instacart', url: (q) => 'https://www.instacart.com/store/s?k=' + encodeURIComponent(q) },
+    walmart: { name: 'Walmart', url: (q) => 'https://www.walmart.com/search?q=' + encodeURIComponent(q) },
+  };
+  function storeSheet(which, items, ctx) {
+    const st = STORES[which];
+    document.querySelectorAll('.sheet').forEach(x => x.remove());
+    const box = document.createElement('div');
+    box.className = 'sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Shop at ' + st.name);
+    box.innerHTML = `<div class="sheetin storesheet">
+      <div class="sheethead"><h2>${st.name}</h2><button class="round" data-s="x" aria-label="Close">✕</button></div>
+      <p>Tap an item to find it at ${st.name}. Add it to your cart there, then come back here for the next one. A tick shows which ones you've opened.</p>
+      <ul class="storelist">${items.map(it => `<li><a href="${esc(st.url(it.name))}" target="_blank" rel="noopener" data-open>${esc(it.name)}${it.amount ? ` <small>${esc(it.amount)}</small>` : ''}<span class="go">Find ›</span></a></li>`).join('')}</ul>
+      <p class="hint">Signed in to ${st.name} in this browser? Your cart is waiting there when you're done.</p></div>`;
+    document.body.appendChild(box);
+    requestAnimationFrame(() => box.classList.add('in'));
+    const close = () => { box.classList.remove('in'); setTimeout(() => box.remove(), 220); };
+    box.onclick = (e) => { if (e.target === box) close(); };
+    box.querySelector('[data-s="x"]').onclick = close;
+    box.querySelectorAll('[data-open]').forEach(a => a.addEventListener('click', () => a.classList.add('opened')));
+  }
+
+  window.SnagGrocery = { render, isRoute, isMine, add, addPlanned, remove, has, build, asText, nameOf, keyOf, aisleOf, STORES };
 })();

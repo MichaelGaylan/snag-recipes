@@ -60,14 +60,14 @@
       const me = await rpc('/users/get_current_account', null, tok.access_token);
       account = (me.name && me.name.display_name) || me.email || '';
     } catch (e) { /* the app folder permission alone may not allow this; that's fine */ }
-    await store.set({ dropbox: { refresh: tok.refresh_token, access: tok.access_token, expires: Date.now() + (tok.expires_in - 60) * 1000, account, connectedAt: new Date().toISOString() }, syncedIds: [], deletedIds: [] });
+    await store.set({ dropbox: { refresh: tok.refresh_token, access: tok.access_token, expires: Date.now() + (tok.expires_in - 60) * 1000, account, connectedAt: new Date().toISOString() }, syncedIds: [], deletedIds: [], docSync: {} });
     return sync();
   }
 
   async function disconnect() {
     const { dropbox } = await store.get('dropbox');
     if (dropbox && dropbox.access) { try { await rpc('/auth/token/revoke', null, dropbox.access); } catch (e) {} }
-    await store.set({ dropbox: null, syncState: null, syncedIds: [], deletedIds: [] });
+    await store.set({ dropbox: null, syncState: null, syncedIds: [], deletedIds: [], docSync: {} });
   }
 
   async function tokenRequest(params) {
@@ -207,8 +207,78 @@
       deletedIds: drop,
       syncState: { at: new Date().toISOString(), up, down, gone, error: '' }
     });
+    await syncDocs(token);
     return { connected: true, up, down, gone };
   }
+
+  // ---------- Lists (RCP-036/040/043) ----------
+  // The meal plan, pantry and grocery list are one file each in Apps/<app>/lists/. Everyone signed in
+  // to the same Dropbox sees the same lists, so a family shares one grocery list.
+  const DOCS = ['plan', 'pantry', 'grocery'];
+  const LDIR = '/lists';
+  const uniq = (a) => [...new Set(a)];
+  // Both sides changed: keep everything from both (a tick or an item is never lost).
+  function mergeDoc(key, a, b) {
+    const newer = Date.parse(a.updatedAt || 0) >= Date.parse(b.updatedAt || 0) ? a : b;
+    if (key === 'grocery') {
+      const picks = [...(a.picks || [])]; (b.picks || []).forEach(p => { if (!picks.some(x => x.id === p.id)) picks.push(p); });
+      return { ...newer, picks, ticked: uniq([...(a.ticked || []), ...(b.ticked || [])]), extra: uniq([...(a.extra || []), ...(b.extra || [])]) };
+    }
+    if (key === 'pantry') {
+      const items = [...(a.items || [])]; (b.items || []).forEach(i => { if (!items.some(x => x.toLowerCase() === i.toLowerCase())) items.push(i); });
+      return { ...newer, items };
+    }
+    if (key === 'plan') {
+      const A = a.days || {}, B = b.days || {}, days = {};
+      for (const d of new Set([...Object.keys(A), ...Object.keys(B)])) days[d] = uniq([...(A[d] || []), ...(B[d] || [])]);
+      return { ...newer, days };
+    }
+    return newer;
+  }
+  async function syncDocs(token) {
+    const data = await store.get([...DOCS, 'docSync']);
+    const seen = data.docSync || {};
+    let remote = [];
+    try { remote = (await rpc('/files/list_folder', { path: LDIR }, token)).entries || []; }
+    catch (e) { if (!(e.summary && /not_found/.test(e.summary))) throw e; }
+    const out = {}; let changed = false;
+    for (const key of DOCS) {
+      const local = data[key] || null;
+      const f = remote.find(e => e.name === key + '.json');
+      const s = seen[key] || {};
+      const localDirty = local && Date.parse(local.updatedAt || 0) > (s.at || 0);
+      let next = null;
+      if (f && f.rev !== s.rev) {
+        const res = await fetchFn(CONTENT + '/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Dropbox-API-Arg': asciiJson({ path: `${LDIR}/${key}.json` }) } });
+        const theirs = res.ok ? await res.json().catch(() => null) : null;
+        if (theirs && typeof theirs === 'object') {
+          next = localDirty ? mergeDoc(key, local, theirs) : theirs;
+          if (localDirty) next.updatedAt = new Date().toISOString();
+          out[key] = next; changed = true;
+          seen[key] = { rev: f.rev, at: Date.parse(next.updatedAt || 0) };
+          if (!localDirty) continue;
+        }
+      } else if (!localDirty) continue;
+      const doc = next || local;
+      if (!doc) continue;
+      const res = await fetchFn(CONTENT + '/files/upload', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': asciiJson({ path: `${LDIR}/${key}.json`, mode: 'overwrite', mute: true }) },
+        body: JSON.stringify(doc)
+      });
+      const j = await res.json().catch(() => ({}));
+      if (res.ok) { seen[key] = { rev: j.rev, at: Date.parse(doc.updatedAt || 0) }; changed = true; }
+    }
+    if (changed) await store.set({ ...out, docSync: seen });
+  }
+  // Just the lists, quickly: used every few seconds while the grocery list is open.
+  async function syncLists() {
+    const go = async () => { try { const t = await accessToken(); if (t) await syncDocs(t); return true; } catch (e) { return false; } };
+    if (g.navigator && g.navigator.locks) return g.navigator.locks.request('snag-dropbox-sync', go);
+    return go();
+  }
+  let soonTimer = null;
+  const soon = () => { clearTimeout(soonTimer); soonTimer = setTimeout(syncLists, 1500); };
 
   async function sync() {
     const go = async () => {
@@ -231,5 +301,5 @@
     await store.set({ deletedIds });
   }
 
-  g.SnagSync = { connect, finishRedirect, disconnect, sync, markDeleted, _setFetch: (f) => { fetchFn = f; } };
+  g.SnagSync = { connect, finishRedirect, disconnect, sync, syncLists, soon, mergeDoc, markDeleted, _setFetch: (f) => { fetchFn = f; } };
 })();
