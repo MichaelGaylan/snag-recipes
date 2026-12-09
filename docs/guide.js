@@ -91,7 +91,10 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
 - "Hands-free": Snag reads each step out loud and listens for "next", "back", "repeat", "start
   timer" and "ingredients". The first time, allow the microphone. While it is on, your browser's own
   speech service hears you (Google's in Chrome, Apple's on iPhone); Snag keeps nothing. Tap it again
-  to stop listening. Some browsers can't listen; Snag then says so and the buttons still work.
+  to stop listening. Snag never listens while it is reading out loud. Some browsers can't listen;
+  Snag then says so, turns Hands-free off, and the buttons still work.
+- On iPhone and iPad, Apple doesn't let home-screen apps listen, so in the home-screen Snag the
+  Hands-free button only says so (use Next or swipe). In Safari it may work if Siri is turned on.
 - The screen stays on while cook mode is open, where the device allows it (it says so at the bottom).
 - ✕ at the top left leaves cook mode. If a timer is still running, Snag asks first.
 

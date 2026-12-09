@@ -1,8 +1,8 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.11.0';
-  const BUILD = '2026.12.09-1';
-  const WHATS_NEW = 'Cook mode, a grocery list, collections, share a recipe by link, sparkly shiny stickers, and the hand now reaches for the recipe with a sound.';
+  const VERSION = '0.11.1';
+  const BUILD = '2026.12.09-2';
+  const WHATS_NEW = 'Fixed: Hands-free no longer freezes cook mode on iPhone. New in 0.11: cook mode, a grocery list, collections, share a recipe by link, sparkly shiny stickers, and the hand now reaches for the recipe with a sound.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;
