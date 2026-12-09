@@ -144,43 +144,83 @@
   }
 
   // ---------- Hands-free ----------
+  // Snag never listens while it is talking (it would hear itself say "next" and keep jumping), restarts
+  // listening gently instead of in a tight loop, and gives up cleanly when the phone won't keep listening.
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const homeScreenApp = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   function say(force) {
-    if (!st || !st.listening || !window.speechSynthesis) return;
+    if (!st || !st.listening) return;
+    if (!window.speechSynthesis) return listenSoon(300);
     const s = st.done ? 'All done! Enjoy it.' : `Step ${st.i + 1}. ${st.steps[st.i].text}`;
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(s); u.lang = 'en-US'; u.rate = 0.95; speechSynthesis.speak(u); } catch (e) {}
+    hush();
+    st.speaking = true;
+    const myTurn = ++st.turn;
+    const done = () => { if (!st || st.turn !== myTurn || !st.speaking) return; st.speaking = false; listenSoon(500); };
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(s); u.lang = 'en-US'; u.rate = 0.95;
+      u.onend = done; u.onerror = done;
+      speechSynthesis.speak(u);
+    } catch (e) { st.speaking = false; }
+    // iPhone sometimes never says the talking ended: listen again after about as long as the step takes to read.
+    setTimeout(done, Math.min(30000, 1500 + s.length * 75));
     if (force) paint();
   }
+  // Stop the microphone for now (while talking), without turning Hands-free off.
+  function hush() { if (st && st.voice) { const r = st.voice; st.voice = null; try { r.onend = null; r.abort(); } catch (e) {} } }
+  function listenSoon(ms) { if (!st) return; clearTimeout(st.listenTimer); st.listenTimer = setTimeout(listen, ms); }
+  function listen() {
+    if (!st || !st.listening || st.speaking || st.voice) return;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let rec;
+    try { rec = new SR(); } catch (e) { return giveUp('Hands-free stopped. Tap the big buttons instead.'); }
+    rec.lang = 'en-US'; rec.continuous = !isIOS; rec.interimResults = false;
+    const began = Date.now();
+    rec.onresult = (e) => {
+      if (!st || st.speaking || st.voice !== rec) return;
+      const said = String(e.results[e.results.length - 1][0].transcript || '').toLowerCase();
+      st.quick = 0;
+      if (/\b(stop listening|hands off|quiet)\b/.test(said)) { stopVoice(); return paint(); }
+      if (/\b(next|forward|continue|go on)\b/.test(said)) act('next');
+      else if (/\b(back|previous|last step)\b/.test(said)) act('back');
+      else if (/\b(repeat|again|say that)\b/.test(said)) act('repeat');
+      else if (/\b(timer|start)\b/.test(said)) act('timer');
+      else if (/\b(ingredients?)\b/.test(said)) act('ings');
+    };
+    rec.onerror = (e) => {
+      if (/not-allowed|service-not-allowed|audio-capture/.test(e.error)) giveUp('Snag couldn’t use the microphone here. Tap the big buttons instead.');
+    };
+    rec.onend = () => {
+      if (!st || st.voice !== rec) return;
+      st.voice = null;
+      if (!st.listening || st.speaking) return;
+      // Ending again and again straight away means this phone won't listen: stop rather than spin.
+      st.quick = Date.now() - began < 1500 ? (st.quick || 0) + 1 : 0;
+      if (st.quick >= 3) return giveUp('This phone stopped listening. Tap the big buttons instead.');
+      listenSoon(400);
+    };
+    try { rec.start(); st.voice = rec; } catch (e) { giveUp('Hands-free didn’t start. Tap the big buttons instead.'); }
+  }
+  function giveUp(msg) { stopVoice(); paint(); note(msg); }
   function toggleVoice() {
     if (st.listening) { stopVoice(); return paint(); }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { note('This browser can’t listen for “next”. Tap the big buttons, or swipe.'); return; }
-    let rec;
-    try { rec = new SR(); } catch (e) { note('Hands-free didn’t start. Tap the big buttons instead.'); return; }
-    rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = false;
-    rec.onresult = (e) => {
-      const said = String(e.results[e.results.length - 1][0].transcript || '').toLowerCase();
-      if (/\b(next|forward|continue|okay next|go on)\b/.test(said)) act('next');
-      else if (/\b(back|previous|go back|last step)\b/.test(said)) act('back');
-      else if (/\b(repeat|again|what|say that)\b/.test(said)) act('repeat');
-      else if (/\b(timer|start)\b/.test(said)) act('timer');
-      else if (/\b(ingredients?)\b/.test(said)) act('ings');
-      else if (/\b(stop listening|hands off|quiet)\b/.test(said)) { stopVoice(); paint(); }
-    };
-    rec.onerror = (e) => { if (/not-allowed|service-not-allowed/.test(e.error)) { stopVoice(); paint(); note('Snag wasn’t allowed to use the microphone. Tap the big buttons instead.'); } };
-    rec.onend = () => { if (st && st.listening) { try { rec.start(); } catch (e) {} } }; // keep listening until turned off
-    try { rec.start(); } catch (e) { note('Hands-free didn’t start. Tap the big buttons instead.'); return; }
-    st.voice = rec; st.listening = true; paint(); say();
+    if (isIOS && homeScreenApp) { note('Apple doesn’t let home-screen apps listen. Tap the big Next button, or swipe.'); return; }
+    st.listening = true; st.quick = 0; st.turn = 0;
+    paint(); say();
   }
   function stopVoice() {
     if (!st) return;
-    st.listening = false;
-    if (st.voice) { try { st.voice.abort(); } catch (e) {} st.voice = null; }
+    st.listening = false; st.speaking = false;
+    clearTimeout(st.listenTimer);
+    hush();
     if (window.speechSynthesis) try { speechSynthesis.cancel(); } catch (e) {}
   }
   function note(msg) {
     if (!el) return;
     const n = document.createElement('div'); n.className = 'toast'; n.setAttribute('role', 'status'); n.textContent = msg;
-    el.appendChild(n); setTimeout(() => n.remove(), 3200);
+    el.appendChild(n); setTimeout(() => n.remove(), 5000);
   }
 
   // ---------- Screen awake ----------
