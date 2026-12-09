@@ -190,6 +190,10 @@
       <div class="sharelink"><span id="sh-url">${esc(SHARE_URL)}</span></div>
       <div class="row"><button type="button" class="cta small" id="sh-go">Share app</button><button type="button" class="ghost" id="sh-copy">Copy link</button></div>
       <p class="hint" id="sh-st" role="status"></p>`;
+    const sOn = !window.SnagSound || window.SnagSound.isOn();
+    const sounds = `<label class="switch"><input type="checkbox" id="snd" ${sOn ? 'checked' : ''}><span class="knob" aria-hidden="true"></span><span><b>Snag sounds</b><span class="hint" id="snd-st">${sOn ? 'On' : 'Off'}: a whoosh and a pop when the hand snags a recipe, and a sparkle when a sticker goes shiny.</span></span></label>
+      <p class="hint">Cook-mode timers always ring, even with sounds off. This is kept on ${cfg.web ? 'this device' : 'this computer'} only.</p>
+      <button type="button" class="ghost" id="snd-try">Play the snag sound</button>`;
     const about = `<p><b>Snag</b> (Import Recipe App) snags the recipe from a web page and keeps the ingredients and steps in your Sticker Book.</p>
       <dl class="facts"><dt>Version</dt><dd>${esc(cfg.version)}</dd><dt>Build</dt><dd>${esc(cfg.build)}</dd>
         <dt>Running as</dt><dd>${cfg.web ? 'Phone app' : 'Laptop extension (Chrome or Edge)'}</dd>
@@ -202,6 +206,7 @@
       ${window.SnagCoffee ? window.SnagCoffee.settingsTop() : ''}
       <div class="folds top">
         ${fold('themes', 'Themes', 'Pictures and colours for Snag', themesHtml())}
+        ${fold('sounds', 'Sounds', 'The snag sound and sparkles', sounds)}
         ${fold('share', 'Share app', 'Send Snag to a friend', share)}
         ${fold('help', 'Help', 'How to use Snag', help)}
         ${fold('problem', 'Report a problem', 'and My tickets', problem)}
@@ -212,6 +217,9 @@
     wireThemes(app);
     if (window.SnagCoffee) window.SnagCoffee.wire(app);
     if (window.SnagSupport && window.SnagSupport.paint) window.SnagSupport.paint();
+    const snd = app.querySelector('#snd');
+    if (snd) snd.onchange = () => { if (window.SnagSound) window.SnagSound.setOn(snd.checked); app.querySelector('#snd-st').textContent = (snd.checked ? 'On' : 'Off') + ': a whoosh and a pop when the hand snags a recipe, and a sparkle when a sticker goes shiny.'; if (snd.checked && window.SnagSound) window.SnagSound.play('grab', true); };
+    const tr = app.querySelector('#snd-try'); if (tr) tr.onclick = () => { if (!window.SnagSound) return; window.SnagSound.play('reach', true); setTimeout(() => window.SnagSound.play('grab', true), 450); };
     const st = app.querySelector('#sh-st');
     const copy = async () => {
       try { await navigator.clipboard.writeText(SHARE_URL); st.textContent = 'Link copied. Paste it into a text or email.'; }

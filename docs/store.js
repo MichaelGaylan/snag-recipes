@@ -10,7 +10,7 @@
   async function saveRecipe(r) {
     const { recipes = [] } = await chrome.storage.local.get('recipes');
     const key = normUrl(r.url);
-    const idx = recipes.findIndex(x => normUrl(x.url) === key);
+    const idx = key ? recipes.findIndex(x => normUrl(x.url) === key) : -1; // no address: never mistaken for another recipe
     const now = new Date().toISOString();
     let saved;
     if (idx >= 0) {

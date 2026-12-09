@@ -10,9 +10,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('ok -'
     const page = await ctx.newPage(); const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('http://localhost:8766/'); await page.waitForTimeout(600);
-    ok(await page.locator('a.gear').isVisible(), name + ': gear on Sticker Book');
+    ok(await page.locator('a.gear[href="#settings"]').isVisible(), name + ': gear on Sticker Book');
     await page.screenshot({ path: `${OUT}/${name}-1-gear.png` });
-    await page.click('a.gear'); await page.waitForTimeout(300);
+    await page.click('a.gear[href="#settings"]'); await page.waitForTimeout(300);
     const open = () => page.$$eval('.folds.top > .fold', s => s.filter(x => !x.querySelector(':scope > .foldbody').hidden).map(x => x.dataset.fold));
     ok((await open()).length === 0, name + ': all sections closed to start');
     await page.screenshot({ path: `${OUT}/${name}-2-settings.png` });
@@ -64,7 +64,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('ok -'
     await page.screenshot({ path: `${OUT}/${name}-4b-share.png` });
     await page.click('#foldbtn-about'); await page.waitForTimeout(300);
     ok(JSON.stringify(await open()) === '["about"]', name + ': About opens, Help closes');
-    ok((await page.textContent('[data-fold="about"]')).includes('0.10.0'), name + ': About shows the version');
+    ok((await page.textContent('[data-fold="about"]')).includes('0.11.0'), name + ': About shows the version');
     await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400);
     await page.screenshot({ path: `${OUT}/${name}-5-about.png` });
     await page.click('#foldbtn-about'); await page.waitForTimeout(200);

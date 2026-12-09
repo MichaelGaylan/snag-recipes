@@ -1,5 +1,5 @@
 // Snag phone app: works offline with the last copy it saw, and picks up updates when online.
-const CACHE = 'snag-2026.12.08-7';
+const CACHE = 'snag-2026.12.09-1';
 const KEEP = [CACHE, 'snag-share'];
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));

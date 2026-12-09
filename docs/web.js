@@ -138,6 +138,7 @@
     }
     document.querySelectorAll('.snagged').forEach(x => x.remove());
     document.body.appendChild(el);
+    if (window.SnagSound) { if (msg.snagged) { window.SnagSound.play('reach'); setTimeout(() => window.SnagSound.play('grab'), 420); } else window.SnagSound.play('nope'); }
     requestAnimationFrame(() => el.classList.add('go'));
     const close = () => { el.classList.add('bye'); setTimeout(() => el.remove(), 350); };
     el.querySelector('[data-close]').onclick = close;
