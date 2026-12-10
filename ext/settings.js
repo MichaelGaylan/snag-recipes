@@ -199,6 +199,7 @@
         <dt>Running as</dt><dd>${cfg.web ? 'Phone app' : 'Laptop extension (Chrome or Edge)'}</dd>
         <dt>What's new</dt><dd>${esc(cfg.whatsNew)}</dd></dl>
       <p class="hint">Snag is free, with no account or purchases. Your recipes stay on ${cfg.web ? 'this device' : 'this computer'} and in your own Dropbox if you connect it.</p>
+      <p class="hint"><a href="https://michaelgaylan.github.io/snag-recipes/privacy.html" target="_blank" rel="noopener">Privacy policy</a>: what Snag keeps, and what it sends only when you ask.</p>
       ${window.SnagCoffee ? window.SnagCoffee.aboutHtml() : ''}`;
     app.innerHTML = `<div class="wrapper help settings">
       <div class="bar"><a class="round" href="#" aria-label="Back to Sticker Book"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3 L5 9 L11 15" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>

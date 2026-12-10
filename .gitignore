@@ -3,3 +3,4 @@ test/shots/
 test/ext-test/
 web/dist/
 *.pem
+test/ext-store/
