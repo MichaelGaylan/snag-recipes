@@ -259,7 +259,8 @@ leaves the ads and the life story behind, and keeps the ingredients and steps in
 - **Help:** this guide, one topic per fold.
 - **Report a problem:** buttons for Report a problem and My tickets.
 - **About Snag:** the version, build, whether it is the phone app or the computer extension, what's new,
-  and a "Buy me a coffee" button.
+  a "Privacy policy" link (opens Snag's privacy page: what stays on your device, and what is sent only
+  when you ask), and a "Buy me a coffee" button.
 
 ## Buy me a coffee
 

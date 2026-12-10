@@ -1,8 +1,8 @@
 // Import Recipe App (Snag) — Sticker Book and recipe view.
 (() => {
-  const VERSION = '0.12.0';
-  const BUILD = '2026.12.09-3';
-  const WHATS_NEW = 'New in 0.12: a meal planner (drag recipes onto days), a pantry with "What can I make?", type or edit your own recipes, snag from a photo or a cooking video, nutrition per serving, star ratings and notes, print cards, a family grocery list through Dropbox, and Shop online at Instacart or Walmart.';
+  const VERSION = '0.12.1';
+  const BUILD = '2026.12.10-1';
+  const WHATS_NEW = 'New in 0.12.1: Snag is getting ready for the Microsoft Edge Add-ons store (one-click install), and Settings › About Snag now links to Snag\'s privacy policy. Still here from 0.12: meal planner, pantry, your own recipes, snag from a photo or video, nutrition, ratings and notes, print cards and a family grocery list.';
   const WEB = window.SnagWeb || null; // set on the phone/web version
   const HERE = WEB ? 'this device' : 'this computer';
   const SHINY_AT = 5;
