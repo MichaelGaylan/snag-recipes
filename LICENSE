@@ -1,0 +1,21 @@
+Software © 2026 Gaelstone. All rights reserved.
+
+This software is proprietary. It includes Snag (Import Recipe App): the
+browser extension (ext/), the phone app (web/ and docs/), the tests (test/),
+the tools (tools/), and the guides and documents made from them.
+
+No license is granted. Nobody may copy, change, share, publish, sell, rent,
+sublicense, reverse engineer or make other works from this software, in whole
+or in part, without Gaelstone's written permission.
+
+Anyone may install and use Snag for free, as offered by Gaelstone (from the
+Microsoft Edge Add-ons store, the Chrome extension, or the phone app at
+michaelgaylan.github.io/snag-recipes). Using it does not transfer any
+ownership of the software.
+
+Recipes, pictures and other content that people snag from websites belong to
+those websites or their owners. This notice does not claim them.
+
+Third-party parts keep their own licenses (for example ext/vendor/tesseract/).
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
