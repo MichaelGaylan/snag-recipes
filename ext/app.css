@@ -44,6 +44,7 @@ button { cursor: pointer; }
 .empty img { width: 140px; }
 .empty p { max-width: 420px; font-size: 18px; margin: 8px 0 0; }
 .foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; margin-top: 22px; font-size: 14px; font-weight: 700; }
+.foot .legal { font-weight: 600; opacity: .8; font-size: 13px; }
 .foot .btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .ghost { height: 44px; padding: 0 16px; border-radius: 14px; border: 3px solid var(--ink); background: transparent; font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; }
 

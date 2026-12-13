@@ -216,7 +216,7 @@
       ${bookHtml(list, q)}
       ${syncBox()}
       <div class="foot">
-        <span>Version ${VERSION} · build ${BUILD} · What's new: ${esc(WHATS_NEW)}</span>
+        <span>Version ${VERSION} · build ${BUILD} · What's new: ${esc(WHATS_NEW)}<br><span class="legal">Software © 2026 Gaelstone. All rights reserved.</span></span>
         <span class="btns"><a class="ghost" href="#settings">Settings</a><button class="ghost" id="report">Report a problem</button><button class="ghost" id="mytickets">My tickets <span class="tk-badge" hidden></span></button>${WEB ? '<a class="ghost" href="#setup">Set up Snag on your phone</a>' : ''}<button class="ghost" id="export">Back up recipes</button><label class="ghost" style="cursor:pointer">Restore backup<input id="import" type="file" accept="application/json,.json" hidden></label></span>
       </div>
     </div>`;
